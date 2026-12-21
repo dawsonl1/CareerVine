@@ -50,7 +50,8 @@ import { DiscoveryDigest } from "@/components/home/discovery-digest";
 import { type NewContact } from "@/components/home/new-contacts";
 import { NetworkingStats } from "@/components/home/networking-stats";
 import { apiFetch, apiSend } from "@/lib/api-client";
-import { dueDateKey, formatDueDate, todayDateKey } from "@/lib/due-date";
+import { dueDateKey, formatDueDate, todayDateKey, shiftDateKey } from "@/lib/due-date";
+import { compareUpNext } from "@/lib/rules/up-next-order";
 import { dateKeyOf, daysBetweenDateKeys, localMidnightIso } from "@/lib/calendar-day";
 
 type ActionItem = Database["public"]["Tables"]["follow_up_action_items"]["Row"] & {
@@ -578,6 +579,7 @@ export default function Home() {
         actionItemId: ai.id,
         dueAt: ai.due_at || undefined,
         isOverdue,
+        dueKey: dueKey ?? undefined,
       });
     }
 
@@ -620,6 +622,11 @@ export default function Home() {
         daysOverdue: f.days_overdue,
         hasEmail: f.emails.length > 0,
         dueSoon: f.due_soon === true,
+        // The day this reach-out falls due: in the past when overdue, ahead
+        // when coming due. A contact with no cadence has no due day.
+        dueKey: f.no_cadence
+          ? undefined
+          : shiftDateKey(todayDateKey(), f.due_soon ? (f.days_until_due ?? 0) : -f.days_overdue),
       });
     }
 
@@ -670,7 +677,8 @@ export default function Home() {
       });
     }
 
-    items.sort((a, b) => b.priority - a.priority);
+    // By due date across every row type, then priority (CAR-281).
+    items.sort(compareUpNext);
 
     return items;
   }, [actionItems, followUps, suggestions, newContacts]);

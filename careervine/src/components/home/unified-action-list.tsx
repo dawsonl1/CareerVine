@@ -130,6 +130,8 @@ export interface UnifiedActionItem {
   hasEmail?: boolean;
   /** A reach-out that is coming due rather than due (CAR-281): yellow "Schedule reach out" badge. */
   dueSoon?: boolean;
+  /** Local day (YYYY-MM-DD) the row falls due, used to order Up Next by due date (CAR-281). */
+  dueKey?: string;
 }
 
 type FilterType = "all" | "action_item" | "reach_out" | "suggestion" | "recently_added";
