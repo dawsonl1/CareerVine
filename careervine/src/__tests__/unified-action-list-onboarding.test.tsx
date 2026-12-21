@@ -33,8 +33,6 @@ function renderList(
       loading={false}
       onComplete={vi.fn()}
       onSnooze={vi.fn()}
-      onDismiss={vi.fn()}
-      onSave={vi.fn()}
       onLogInteraction={vi.fn()}
       onDraftEmail={vi.fn()}
       onNote={vi.fn()}

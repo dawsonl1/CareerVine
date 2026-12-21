@@ -4,8 +4,8 @@
  * Anything with a due date sorts by that date, soonest (most overdue) first,
  * whatever kind of row it is, so an action item due Wednesday sits between the
  * reach-outs due Wednesday and Thursday instead of under all of them. Ties keep
- * the old priority order. Rows with no due date (suggestions, recently added,
- * undated action items, no-cadence reach-outs) follow, by priority.
+ * the old priority order. Rows with no due date (recently added, undated action
+ * items, no-cadence reach-outs) follow, by priority.
  *
  * The one exception is the getting-started row (type "onboarding"): it is the
  * setup step a new account works through first, so it stays on top.

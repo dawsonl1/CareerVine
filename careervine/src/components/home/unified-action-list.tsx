@@ -11,7 +11,6 @@ import {
   ArrowRight,
   MessageSquare,
   Mail,
-  Bookmark,
   Pencil,
   X,
   Chrome,
@@ -20,7 +19,6 @@ import {
   Users,
   Building2,
 } from "lucide-react";
-import type { Suggestion } from "@/lib/ai-followup/suggestion-types";
 import { EXTENSION_STORE_URL } from "@/lib/extension-store";
 
 // ── Action button with colored hover + animated label ──
@@ -109,7 +107,7 @@ function ActionLink({
 
 // ── Types ──
 
-export type ActionItemType = "action_item" | "reach_out" | "suggestion" | "recently_added" | "onboarding";
+export type ActionItemType = "action_item" | "reach_out" | "recently_added" | "onboarding";
 
 export interface UnifiedActionItem {
   id: string;
@@ -126,7 +124,6 @@ export interface UnifiedActionItem {
   isOverdue?: boolean;
   daysOverdue?: number;
   daysSinceContact?: number | null;
-  suggestion?: Suggestion;
   hasEmail?: boolean;
   /** A reach-out that is coming due rather than due (CAR-281): yellow "Schedule reach out" badge. */
   dueSoon?: boolean;
@@ -134,7 +131,7 @@ export interface UnifiedActionItem {
   dueKey?: string;
 }
 
-type FilterType = "all" | "action_item" | "reach_out" | "suggestion" | "recently_added";
+type FilterType = "all" | "action_item" | "reach_out" | "recently_added";
 
 interface SnoozeState {
   itemId: string;
@@ -239,7 +236,6 @@ export type SnoozeAction =
 const typeLabels: Record<ActionItemType, { badgeBg: string; badgeText: string; label: string }> = {
   action_item: { badgeBg: "bg-[#fef3c7]", badgeText: "text-[#92400e]", label: "ACTION ITEM" },
   reach_out: { badgeBg: "bg-[#fee2e2]", badgeText: "text-[#991b1b]", label: "REACH OUT" },
-  suggestion: { badgeBg: "bg-[#bcebf1]", badgeText: "text-[#001f23]", label: "SUGGESTION" },
   recently_added: { badgeBg: "bg-[#e8e0ff]", badgeText: "text-[#3b1f7a]", label: "RECENTLY ADDED" },
   onboarding: { badgeBg: "bg-[#d8e8da]", badgeText: "text-[#1e3a21]", label: "GET STARTED" },
 };
@@ -369,8 +365,6 @@ interface UnifiedActionListProps {
   loading: boolean;
   onComplete: (item: UnifiedActionItem) => void;
   onSnooze: (item: UnifiedActionItem, action: SnoozeAction) => void;
-  onDismiss: (item: UnifiedActionItem) => void;
-  onSave: (item: UnifiedActionItem) => void;
   onLogInteraction: (contactId: number) => void;
   onDraftEmail: (contactId: number) => void;
   onNote: (contactId: number, note: string) => Promise<void>;
@@ -391,8 +385,6 @@ export function UnifiedActionList({
   loading,
   onComplete,
   onSnooze,
-  onDismiss,
-  onSave,
   onLogInteraction,
   onDraftEmail,
   onNote,
@@ -422,7 +414,7 @@ export function UnifiedActionList({
     return () => document.removeEventListener("mousedown", handler);
   }, [snoozeState?.showMenu]);
   const counts = useMemo(() => {
-    const c = { action_item: 0, reach_out: 0, suggestion: 0, recently_added: 0, onboarding: 0 };
+    const c = { action_item: 0, reach_out: 0, recently_added: 0, onboarding: 0 };
     for (const item of items) c[item.type]++;
     return c;
   }, [items]);
@@ -456,7 +448,6 @@ export function UnifiedActionList({
     { key: "all", label: "All" },
     { key: "action_item", label: `Action Items (${counts.action_item})` },
     { key: "reach_out", label: `Reach Out (${counts.reach_out})` },
-    { key: "suggestion", label: `Suggestions (${counts.suggestion})` },
     ...(counts.recently_added > 0
       ? [{ key: "recently_added" as FilterType, label: `Recently Added (${counts.recently_added})` }]
       : []),
@@ -532,8 +523,6 @@ export function UnifiedActionList({
                   item={item}
                   onComplete={onComplete}
                   onSnooze={onSnooze}
-                  onDismiss={onDismiss}
-                  onSave={onSave}
                   onLogInteraction={onLogInteraction}
                   onDraftEmail={onDraftEmail}
                   onNote={onNote}
@@ -622,8 +611,6 @@ function ActionListItem({
   item,
   onComplete,
   onSnooze,
-  onDismiss,
-  onSave,
   onLogInteraction,
   onDraftEmail,
   onNote,
@@ -636,8 +623,6 @@ function ActionListItem({
   item: UnifiedActionItem;
   onComplete: (item: UnifiedActionItem) => void;
   onSnooze: (item: UnifiedActionItem, action: SnoozeAction) => void;
-  onDismiss: (item: UnifiedActionItem) => void;
-  onSave: (item: UnifiedActionItem) => void;
   onLogInteraction: (contactId: number) => void;
   onDraftEmail: (contactId: number) => void;
   onNote: (contactId: number, note: string) => Promise<void>;
@@ -695,7 +680,7 @@ function ActionListItem({
         {item.type !== "recently_added" && (
           <ActionButton
             icon={<Check className="h-6 w-6" />}
-            label={item.type === "suggestion" ? "Did this" : "Done"}
+            label="Done"
             color="#16a34a"
             onClick={() => onComplete(item)}
           />
@@ -784,23 +769,6 @@ function ActionListItem({
                 onClick={() => onDraftEmail(item.contactId)}
               />
             )}
-          </>
-        )}
-
-        {item.type === "suggestion" && (
-          <>
-            <ActionButton
-              icon={<Bookmark className="h-6 w-6" />}
-              label="Save"
-              color="#2d6a30"
-              onClick={() => onSave(item)}
-            />
-            <ActionButton
-              icon={<X className="h-6 w-6" />}
-              label="Dismiss"
-              color="#dc2626"
-              onClick={() => onDismiss(item)}
-            />
           </>
         )}
 

@@ -1518,7 +1518,7 @@ const DOUBLE_SUBMIT_BASELINE = {
     "onResolve~19d0",
   ],
   "src/app/oauth/consent/page.tsx": ["decide"],
-  "src/app/page.tsx": ["handleDismiss", "handleSnooze", "loadSchedule", "markActionDone"],
+  "src/app/page.tsx": ["handleSnooze", "loadSchedule", "markActionDone"],
   "src/app/reset-password/page.tsx": ["handleSubmit"],
   "src/components/admin/account-section.tsx": ["deleteAccount", "setStatus"],
   "src/components/admin/ai-section.tsx": ["setPolicy"],

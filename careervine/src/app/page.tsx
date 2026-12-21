@@ -15,7 +15,7 @@ import { useAuth } from "@/components/auth-provider";
 import { ConversationType } from "@/lib/constants";
 import LandingPage from "@/components/landing-page";
 import Navigation from "@/components/navigation";
-import { LoadErrorState, LoadErrorBanner } from "@/components/ui/load-error-state";
+import { LoadErrorState } from "@/components/ui/load-error-state";
 import {
   getHomeCoreData,
   getActionListCounts,
@@ -26,7 +26,6 @@ import {
   snoozeActionItem,
   snoozeContact,
   skipContactFirstOutreach,
-  setSuggestionCooldown,
   getDismissedGettingStarted,
   setDismissedGettingStarted,
 } from "@/lib/queries";
@@ -38,7 +37,6 @@ import { useQuickCapture } from "@/components/quick-capture-context";
 import { useExtensionOnboarding } from "@/components/onboarding/extension-onboarding-context";
 import { useCompose } from "@/components/compose-email-context";
 import { useToast } from "@/components/ui/toast";
-import { useSuggestions } from "@/hooks/use-suggestions";
 import { useGmailConnection } from "@/hooks/use-gmail-connection";
 
 import { LogConversationFab } from "@/components/home/log-conversation-fab";
@@ -169,19 +167,6 @@ export default function Home() {
 
   const calendarAvailableHeight = measuredListHeight > 0 ? measuredListHeight : predictedListHeight;
 
-  // Suggestions
-  const {
-    suggestions,
-    loading: suggestionsLoading,
-    loadFailed: suggestionsLoadFailed,
-    load: reloadSuggestions,
-    save: saveSuggestionRaw,
-    complete: completeSuggestionRaw,
-    dismiss: dismissSuggestion,
-    triggerOnce: triggerSuggestions,
-  } = useSuggestions({
-    onDismissFailed: () => toast("Couldn't dismiss that suggestion. Please try again.", { variant: "error" }),
-  });
 
   // Last-touch lookup, used to label today's meetings with "last contacted".
   const lastTouchLookup = useMemo(() => {
@@ -381,7 +366,7 @@ export default function Home() {
         const height = TITLE_HEIGHT + FILTER_HEIGHT + visibleRows * ROW_HEIGHT;
         setPredictedListHeight(height);
       } else {
-        // 3+ items: assume 5 visible rows (suggestions fill gaps, or paginated at 5)
+        // 3+ items: assume 5 visible rows (paginated at 5)
         const height = TITLE_HEIGHT + FILTER_HEIGHT + 5 * ROW_HEIGHT + (totalItems > 5 ? PAGINATION_HEIGHT : 0);
         setPredictedListHeight(height);
       }
@@ -465,11 +450,6 @@ export default function Home() {
     };
   }, [user, loadCoreData, loadBand3]);
 
-  // Load suggestions once after data loads
-  useEffect(() => {
-    if (dataLoaded) triggerSuggestions();
-  }, [dataLoaded, triggerSuggestions]);
-
   // ── Action handlers ──
 
   const markActionDone = useCallback(
@@ -499,28 +479,6 @@ export default function Home() {
       });
     },
     [user, dismissedGettingStarted, toast]
-  );
-
-  const saveSuggestion = useCallback(
-    async (s: Parameters<typeof saveSuggestionRaw>[0]) => {
-      const ok = await saveSuggestionRaw(s);
-      if (ok) {
-        toast("Saved to action items", { variant: "success" });
-        void loadCoreData();
-      } else {
-        toast("Failed to save", { variant: "error" });
-      }
-    },
-    [saveSuggestionRaw, toast, loadCoreData]
-  );
-
-  const completeSuggestion = useCallback(
-    async (s: Parameters<typeof completeSuggestionRaw>[0]) => {
-      const ok = await completeSuggestionRaw(s);
-      if (ok) toast("Marked as done", { variant: "success" });
-      else toast("Failed to mark as done", { variant: "error" });
-    },
-    [completeSuggestionRaw, toast]
   );
 
   // ── Build unified action list ──
@@ -630,32 +588,8 @@ export default function Home() {
       });
     }
 
-    // AI suggestions + persisted change events (plan 29). Change events get a
-    // dedicated priority band so an "act now" profile change (Tier 1, score 88)
-    // ranks just below overdue tasks and above reach-outs, and a touchpoint
-    // (Tier 2, score 78) ranks above recently-added — rather than the AI
-    // suggestion band (~12) which would bury them at the bottom of the feed.
-    for (const s of suggestions) {
-      let priority: number;
-      if (s.changeEventId != null) {
-        priority = s.score >= 85 ? 95 : 45;
-      } else {
-        priority = 5 + s.score / 10;
-      }
-      items.push({
-        id: `sg-${s.id}`,
-        type: "suggestion",
-        contactId: s.contactId,
-        contactName: s.contactName,
-        contactPhotoUrl: s.contactPhotoUrl,
-        primaryText: s.headline.length > 80 ? s.headline.slice(0, 77) + "…" : s.headline,
-        secondaryText: s.suggestedTitle.length > 90 ? s.suggestedTitle.slice(0, 87) + "…" : s.suggestedTitle,
-        lastContactedLabel: formatLastContacted(s.daysSinceContact),
-        priority,
-        daysSinceContact: s.daysSinceContact,
-        suggestion: s,
-      });
-    }
+    // Up Next carries no suggestion rows (CAR-281): the home page no longer
+    // generates AI suggestions or reads change events for this list.
 
     // Recently added contacts
     for (const nc of newContacts) {
@@ -672,7 +606,7 @@ export default function Home() {
         primaryText: addedLabel,
         secondaryText: "",
         lastContactedLabel: "Never contacted",
-        priority: 30, // Below urgent action items & reach out, above suggestions
+        priority: 30, // Below urgent action items and reach-outs
         hasEmail: nc.emails.length > 0,
       });
     }
@@ -681,7 +615,7 @@ export default function Home() {
     items.sort(compareUpNext);
 
     return items;
-  }, [actionItems, followUps, suggestions, newContacts]);
+  }, [actionItems, followUps, newContacts]);
 
   // ── Unified action list callbacks ──
 
@@ -692,11 +626,9 @@ export default function Home() {
         void markActionDone(item.actionItemId);
       } else if (item.type === "reach_out") {
         openQuickCapture(item.contactId);
-      } else if (item.type === "suggestion" && item.suggestion) {
-        void completeSuggestion(item.suggestion);
       }
     },
-    [markActionDone, openQuickCapture, completeSuggestion]
+    [markActionDone, openQuickCapture]
   );
 
   const handleSnooze = useCallback(
@@ -730,7 +662,7 @@ export default function Home() {
           if (dueKey !== null && dueKey > todayDateKey()) {
             until = localMidnightIso(dueKey);
           } else {
-            // Overdue action item, reach out, or suggestion: snooze for one cadence cycle from now
+            // Overdue action item or reach out: snooze for one cadence cycle from now
             const contact = followUps.find((f) => f.id === item.contactId);
             const freqDays = contact?.follow_up_frequency_days || 30;
             const nextDue = new Date();
@@ -754,33 +686,6 @@ export default function Home() {
         } else if (item.type === "recently_added") {
           await snoozeContact(item.contactId, until);
           setNewContacts((prev) => prev.filter((c) => c.id !== item.contactId));
-        } else if (item.type === "suggestion" && item.suggestion) {
-          // Save the suggestion as an action item, snooze it, and set cooldown.
-          const ok = await saveSuggestionRaw(item.suggestion);
-          if (!ok) {
-            // The save IS the snooze for a suggestion: it creates the action
-            // item and marks the change event. Without it there is nothing to
-            // snooze, so reporting success here would be the CAR-188 lie in the
-            // other direction. `saveSuggestion` leaves the card in place on
-            // failure, so the user can retry.
-            toast("Couldn't snooze that suggestion. Please try again.", { variant: "error" });
-            return;
-          }
-          await setSuggestionCooldown(item.contactId);
-          await snoozeContact(item.contactId, until);
-          // No dismiss call here, and no gate on one (CAR-204). The save above
-          // already did both halves of it: `saveSuggestion` removes the card
-          // locally, and /api/suggestions/save marks the change event
-          // `actioned`, which `fetchChangeEventSuggestions` filters out (it
-          // selects status='new'). So the event cannot resurface, and the extra
-          // /api/change-events/dismiss round trip only moved 'actioned' to
-          // 'dismissed'.
-          //
-          // Gating the success toast on that redundant call was the bug: every
-          // write the user asked for had landed, and a failure on it re-inserted
-          // the card, said "Couldn't dismiss that suggestion", and swallowed
-          // "Snoozed for 7 days". `createActionItem` has no idempotency, so the
-          // retry that invited duplicated the action item.
         }
 
         toast(label, { variant: "info" });
@@ -788,34 +693,7 @@ export default function Home() {
         toast("Failed to snooze", { variant: "error" });
       }
     },
-    [toast, followUps, saveSuggestionRaw]
-  );
-
-  const handleDismiss = useCallback(
-    async (item: UnifiedActionItem) => {
-      if (item.suggestion) {
-        // Unlike the snooze path above, the dismiss IS the operation here, so
-        // gating on it is right: the cooldown should only follow a dismissal
-        // that landed. The toast for the failure is the hook's
-        // `onDismissFailed`, not here, or the user would get it twice.
-        if (!(await dismissSuggestion(item.suggestion))) return;
-        try {
-          await setSuggestionCooldown(item.contactId);
-        } catch {
-          // error-tolerated: the dismissal itself landed, so the card is gone
-          // for good. The cooldown only suppresses re-suggesting this contact
-          // for a while, and it is re-set the next time one is dismissed.
-        }
-      }
-    },
-    [dismissSuggestion]
-  );
-
-  const handleSave = useCallback(
-    (item: UnifiedActionItem) => {
-      if (item.suggestion) void saveSuggestion(item.suggestion);
-    },
-    [saveSuggestion]
+    [toast, followUps]
   );
 
   const handleLogInteraction = useCallback(
@@ -919,7 +797,7 @@ export default function Home() {
   // with the onboarding row rendered above it.
   const isNewUser = dataLoaded && contactHealth.length === 0;
   const realActionItems = actionItems.filter((ai) => ai.source !== "onboarding");
-  const isEmpty = isNewUser && realActionItems.length === 0 && followUps.length === 0 && suggestions.length === 0;
+  const isEmpty = isNewUser && realActionItems.length === 0 && followUps.length === 0;
 
   return (
     <div className="min-h-screen bg-background">
@@ -932,24 +810,11 @@ export default function Home() {
         <div className="grid grid-cols-1 lg:grid-cols-[1fr_340px] gap-8 mb-8">
           {/* Left: Unified action list */}
           <div ref={observeLeftCol} className="lg:self-start">
-            {/* The suggestion rows are merged into unifiedItems, so both sources
-                failing just makes them absent — indistinguishable from having
-                none. A banner above the list keeps the rest of it usable while
-                still saying what happened (CAR-204). */}
-            {suggestionsLoadFailed && !suggestionsLoading && (
-              <LoadErrorBanner
-                className="mb-4"
-                message="Couldn't load your suggestions."
-                onRetry={() => { void reloadSuggestions(); }}
-              />
-            )}
             <UnifiedActionList
               items={unifiedItems}
-              loading={!dataLoaded || suggestionsLoading}
+              loading={!dataLoaded}
               onComplete={handleComplete}
               onSnooze={handleSnooze}
-              onDismiss={handleDismiss}
-              onSave={handleSave}
               onLogInteraction={handleLogInteraction}
               onDraftEmail={handleDraftEmail}
               onNote={handleNewContactNote}

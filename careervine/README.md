@@ -184,7 +184,7 @@ automatically:
   re-checked against LinkedIn, prioritizing the people you're actively working
   with. No tab open, no button to press.
 - **Change alerts where you plan your day**: a job change, promotion, or work
-  anniversary lands in your Up Next feed as a ready-to-act suggestion ("Sam just
+  anniversary lands in Suggested for you on the Actions page as a ready-to-act suggestion ("Sam just
   started as Senior PM at Adobe, send a congrats") at exactly the moment reaching
   out is most natural.
 - **One-click refresh and email finding**: on any contact, refresh their profile on

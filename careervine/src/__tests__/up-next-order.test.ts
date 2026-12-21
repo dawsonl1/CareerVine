@@ -30,11 +30,11 @@ describe("compareUpNext", () => {
   it("puts undated rows after every dated one, by priority", () => {
     expect(
       order([
-        { id: "suggestion", type: "suggestion", priority: 95 },
+        { id: "undated-task", type: "action_item", priority: 95 },
         { id: "recent", type: "recently_added", priority: 30 },
         { id: "dated", type: "action_item", priority: 10, dueKey: "2027-03-01" },
       ]),
-    ).toEqual(["dated", "suggestion", "recent"]);
+    ).toEqual(["dated", "undated-task", "recent"]);
   });
 
   it("keeps the getting-started row on top", () => {
