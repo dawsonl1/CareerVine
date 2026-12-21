@@ -135,6 +135,48 @@ describe("getActivityHeatmap interaction bucketing", () => {
   });
 });
 
+describe("getActivityHeatmap counts each email once (CAR-281)", () => {
+  it("counts a sent email as an action only, not also as a conversation via its interaction", async () => {
+    const d = new Date();
+    d.setUTCDate(d.getUTCDate() - 3);
+    d.setUTCHours(12, 0, 0, 0);
+    const iso = d.toISOString();
+    const day = iso.split("T")[0];
+    const firstPage = (c: Call) => (rangeArgs(c)?.[0] ?? 0) === 0;
+
+    h.state.respond = (c) => {
+      if (!firstPage(c)) return { data: [], error: null };
+      if (c.table === "interactions") {
+        return {
+          data: [
+            { interaction_date: iso, interaction_type: "email" }, // logged alongside the send below
+            { interaction_date: iso, interaction_type: "coffee" }, // a real conversation
+          ],
+          error: null,
+        };
+      }
+      if (c.table === "email_messages") return { data: [{ date: iso }], error: null };
+      return { data: [], error: null };
+    };
+
+    const bucket = (await getActivityHeatmap("u1")).find((r) => r.date === day);
+    expect(bucket).toMatchObject({ conversations: 1, actions: 1, count: 2 });
+  });
+
+  it("puts a meeting on the day its wall-clock digits name", async () => {
+    const d = new Date();
+    d.setDate(d.getDate() - 4);
+    const day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    h.state.respond = (c) =>
+      c.table === "meetings" && (rangeArgs(c)?.[0] ?? 0) === 0
+        ? { data: [{ meeting_date: `${day}T23:30:00+00:00` }], error: null } // a late-evening call, stored as typed
+        : { data: [], error: null };
+
+    const bucket = (await getActivityHeatmap("u1")).find((r) => r.date === day);
+    expect(bucket?.conversations).toBe(1);
+  });
+});
+
 describe("getActionItems pagination", () => {
   it("pages past the 1000-row cap so in-memory narrowing sees every pending item", async () => {
     h.state.respond = (c) => {

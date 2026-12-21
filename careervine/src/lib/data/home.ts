@@ -231,7 +231,7 @@ const STREAK_LOOKBACK_DAYS = 365;
 interface ActivityRows {
   meetings: { meeting_date: string | null }[];
   completedItems: { completed_at: string | null }[];
-  interactions: { interaction_date: string | null }[];
+  interactions: { interaction_date: string | null; interaction_type?: string | null }[];
 }
 
 /**
@@ -284,7 +284,7 @@ function fetchActivityRows(userId: string, since: Date): Promise<ActivityRows> {
       must(
         await db()
           .from("interactions")
-          .select("interaction_date, contacts!inner()")
+          .select("interaction_date, interaction_type, contacts!inner()")
           .eq("contacts.user_id", userId)
           .eq("is_excluded", false)
           .gte("interaction_date", sinceDay)
@@ -302,8 +302,8 @@ function fetchActivityRows(userId: string, since: Date): Promise<ActivityRows> {
  * it happened. meeting_date is a naive wall clock stored as UTC, so its own
  * digits are the local day the user meant; the other two are real instants.
  *
- * Deliberately NOT the heatmap's bucket key: that one is the stored date part
- * (the axis the user reads), this one is the viewer's calendar day.
+ * The heatmap buckets on the same keys (CAR-281): its axis is the viewer's
+ * local calendar, so an instant has to land on the local day it happened.
  */
 function streakDayKeys(rows: ActivityRows): Set<string> {
   const activeDays = new Set<string>();
@@ -480,27 +480,34 @@ export async function getActivityHeatmap(userId: string, prefetched?: Prefetched
     return fresh;
   };
 
+  // Day keys match streakDayKeys and the axis below (CAR-281): meeting_date is
+  // a naive wall clock, so its own digits are the day; every other column is a
+  // real instant and lands on the viewer's local day. Splitting instants on
+  // "T" took the UTC day and put an evening email on tomorrow's square.
+  const instantDay = (iso: string | null | undefined) => (iso ? dateKeyOf(new Date(iso)) : null);
+
   for (const m of meetings) {
-    const d = m.meeting_date?.split("T")[0];
+    const d = m.meeting_date ? toDateKey(m.meeting_date) : null;
     if (d) getDay(d).conversations++;
   }
   for (const a of completedItems) {
-    const d = a.completed_at?.split("T")[0];
+    const d = instantDay(a.completed_at);
     if (d) getDay(d).actions++;
   }
   for (const e of sentEmails) {
-    const d = e.date?.split("T")[0];
+    const d = instantDay(e.date);
     if (d) getDay(d).actions++;
   }
   for (const i of interactions) {
-    // interaction_date is timestamptz — trim to the YYYY-MM-DD bucket key
-    // like every other source (untrimmed, interactions never matched a day).
-    const d = i.interaction_date?.split("T")[0];
+    // A sent email already counts as an action above, and every send also logs
+    // an "email" interaction; counting both made each email a conversation too.
+    if (i.interaction_type === "email") continue;
+    const d = instantDay(i.interaction_date);
     if (d) getDay(d).conversations++;
   }
 
   for (const c of newContacts) {
-    const d = c.created_at?.split("T")[0];
+    const d = instantDay(c.created_at);
     if (d) getDay(d).contacts++;
   }
 
