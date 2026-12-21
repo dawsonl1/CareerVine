@@ -14,9 +14,11 @@
  *
  * Order: overdue (most overdue first), then never contacted, then due soon,
  * then healthy, the last two by days until the next check-in is due (soonest
- * first). Last come contacts with no cadence and never-contacted contacts whose
- * first-outreach nag the user silenced (first_outreach_skipped): both are still
- * listed, but neither has a due date to rank on, so they sort by name.
+ * first). A never-contacted contact counts as "never" whether or not it has a
+ * cadence yet. Last come contacted people with no cadence and never-contacted
+ * contacts whose first-outreach nag the user silenced (first_outreach_skipped):
+ * both are still listed, but neither has a due date to rank on, so they sort by
+ * name.
  *
  * Single source of the policy. Consumed by the web dashboard and the MCP
  * get_network_health tool through the getNeglectedContacts fetch wrapper in
@@ -54,9 +56,12 @@ export interface NeglectedContact {
 }
 
 function statusOf(c: NeglectedSourceRow): ReachOutStatus {
+  // Never contacted wins over a missing cadence: a first outreach is due
+  // either way (CAR-281), so a fresh import with no cadence yet sits with the
+  // other never-contacted contacts, after overdue and before due soon.
+  if (c.days_since_touch === null) return "never";
   const cadence = c.follow_up_frequency_days;
   if (!cadence || cadence <= 0) return "no_cadence";
-  if (c.days_since_touch === null) return "never";
   const ratio = c.days_since_touch / cadence;
   if (ratio <= 0.85) return "healthy";
   if (ratio <= 1.0) return "due_soon";

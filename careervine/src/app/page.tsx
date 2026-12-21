@@ -608,6 +608,9 @@ export default function Home() {
         lastContactedLabel: "Never contacted",
         priority: 30, // Below urgent action items and reach-outs
         hasEmail: nc.emails.length > 0,
+        // A first outreach is due now: today sorts after everything overdue and
+        // before anything due later (CAR-281).
+        dueKey: todayDateKey(),
       });
     }
 

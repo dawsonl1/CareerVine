@@ -18,6 +18,16 @@ describe("compareUpNext", () => {
     ).toEqual(["laura-overdue", "carson-due-soon", "caroline-action", "christian-due-soon", "yoel-due-soon"]);
   });
 
+  it("puts a newly added contact (due today) after overdue rows and before future ones", () => {
+    expect(
+      order([
+        { id: "due-soon", type: "reach_out", priority: 58.8, dueKey: "2026-12-23" },
+        { id: "angela-new", type: "recently_added", priority: 30, dueKey: "2026-12-21" },
+        { id: "overdue", type: "reach_out", priority: 81, dueKey: "2026-11-30" },
+      ]),
+    ).toEqual(["overdue", "angela-new", "due-soon"]);
+  });
+
   it("breaks a same-day tie by priority", () => {
     expect(
       order([
