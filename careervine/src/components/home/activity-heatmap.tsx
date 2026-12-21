@@ -35,6 +35,9 @@ function getColor(count: number, max: number): string {
   return COLORS[4];
 }
 
+/** Oldest week columns left off the grid (the data still covers them). */
+const HIDDEN_OLDEST_WEEKS = 4;
+
 const MONTH_NAMES = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 export function ActivityHeatmap({ data }: ActivityHeatmapProps) {
@@ -43,19 +46,24 @@ export function ActivityHeatmap({ data }: ActivityHeatmapProps) {
   const { weeks, maxCount, monthLabels } = useMemo(() => {
     if (data.length === 0) return { weeks: [], maxCount: 1, monthLabels: [] };
 
-    const max = Math.max(...data.map((d) => d.count), 1);
-
     // Group into weeks (each week is a column, Sun=0 at top)
-    const wks: HeatmapDay[][] = [];
+    const allWeeks: HeatmapDay[][] = [];
     let currentWeek: HeatmapDay[] = [];
 
     for (let i = 0; i < data.length; i++) {
       currentWeek.push(data[i]);
       if (data[i].dayOfWeek === 6 || i === data.length - 1) {
-        wks.push(currentWeek);
+        allWeeks.push(currentWeek);
         currentWeek = [];
       }
     }
+
+    // Show the most recent weeks only: dropping the oldest columns narrows the
+    // grid so the health donut beside it has room to be larger. The shading
+    // scale comes from the visible days, so a busy hidden week cannot wash out
+    // the weeks that are shown.
+    const wks = allWeeks.length > HIDDEN_OLDEST_WEEKS ? allWeeks.slice(HIDDEN_OLDEST_WEEKS) : allWeeks;
+    const max = Math.max(...wks.flat().map((d) => d.count), 1);
 
     // Build month labels — positioned at the first week that starts a new month
     const labels: { label: string; weekIndex: number }[] = [];

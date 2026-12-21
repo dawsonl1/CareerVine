@@ -34,8 +34,8 @@ export function NetworkDonut({ data }: NetworkDonutProps) {
 
   if (data.total === 0) return null;
 
-  const size = 160;
-  const strokeWidth = 20;
+  const size = 200;
+  const strokeWidth = 24;
   const radius = (size - strokeWidth) / 2;
   const circumference = 2 * Math.PI * radius;
   const center = size / 2;
@@ -81,7 +81,7 @@ export function NetworkDonut({ data }: NetworkDonutProps) {
           ))}
         </svg>
         <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-          <span className="text-2xl font-semibold text-foreground">{data.total}</span>
+          <span className="text-3xl font-semibold text-foreground">{data.total}</span>
         </div>
 
         {hoveredArc && createPortal(
