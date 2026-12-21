@@ -60,7 +60,7 @@ const submit = async () => {
 };
 
 const schoolField = () =>
-  screen.queryByPlaceholderText(/Where do you go \(or did you go\) to school/i);
+  screen.queryByPlaceholderText(/College\/University/i);
 
 // The escape-hatch row renders CURLY quotes (&ldquo;/&rdquo;), so a regex with
 // straight quotes silently never matches and every assertion built on it

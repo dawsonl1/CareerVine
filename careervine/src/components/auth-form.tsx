@@ -375,7 +375,8 @@ export default function AuthForm({ initialMode = "signin", initialError, onBack 
                             setUniversityIsCustom(isCustom);
                           }}
                           allowCustom
-                          placeholder="Where do you go (or did you go) to school? (optional)"
+                          iconSide="left"
+                          placeholder="College/University (optional)"
                           className={inputClasses}
                         />
                         <p className="text-xs text-muted-foreground mt-1 pl-1">

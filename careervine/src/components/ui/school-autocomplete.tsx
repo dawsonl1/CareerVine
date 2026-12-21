@@ -35,6 +35,10 @@ interface SchoolAutocompleteProps {
   /** Show the "Add …" row for schools not on the list (CAR-213). */
   allowCustom?: boolean;
   id?: string;
+  /** Which side the graduation-cap icon sits on. "left" matches forms whose
+   *  other inputs lead with an icon (the sign-up form); the caller's
+   *  className must leave room on that side. */
+  iconSide?: "left" | "right";
 }
 
 export function SchoolAutocomplete({
@@ -43,6 +47,7 @@ export function SchoolAutocomplete({
   placeholder = "e.g. Stanford University",
   className,
   allowCustom = false,
+  iconSide = "right",
   id,
 }: SchoolAutocompleteProps) {
   const [open, setOpen] = useState(false);
@@ -103,7 +108,7 @@ export function SchoolAutocomplete({
           placeholder={placeholder}
           autoComplete="off"
         />
-        <GraduationCap className="absolute right-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground pointer-events-none" />
+        <GraduationCap className={`absolute ${iconSide === "left" ? "left-4" : "right-3"} top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground pointer-events-none`} />
       </div>
       {open && (filtered.length > 0 || showCustomRow) && (
         <div className="absolute z-50 mt-1 left-0 w-full bg-surface-container-high rounded-[12px] shadow-lg border border-outline-variant overflow-hidden animate-in fade-in-0 zoom-in-95">

@@ -366,7 +366,7 @@ export default function AccountSection() {
                     setUniversityIsCustom(isCustom);
                   }}
                   allowCustom
-                  placeholder="Where do you go (or did you go) to school? (optional)"
+                  placeholder="College/University (optional)"
                   className={inputClasses}
                 />
                 <p className="text-xs text-muted-foreground mt-1">
