@@ -35,7 +35,11 @@ function getSuggestionCooldownTimestamp(): string {
  *
  * Internal to src/lib/data (not re-exported from the queries barrel).
  */
-export async function buildLastTouchMap(userId: string, contactIds: number[]): Promise<Map<number, string>> {
+export async function buildLastTouchMap(
+  userId: string,
+  contactIds: number[],
+  nowIso: string = new Date().toISOString(),
+): Promise<Map<number, string>> {
   if (contactIds.length === 0) return new Map();
 
   // Each chunk's rows are paginated too: 200 contacts can carry well over
@@ -74,16 +78,24 @@ export async function buildLastTouchMap(userId: string, contactIds: number[]): P
     ),
   ]);
 
+  // A touch is something that has HAPPENED (CAR-281). A scheduled call or a
+  // future-dated entry used to win as the "latest" touch, which made days since
+  // contact negative ("-2d ago") and pushed the next check-in past a full
+  // cadence away. Anything dated after `nowIso` is skipped; it counts once its
+  // date passes. Compared as instants, since both columns are timestamptz.
+  const nowMs = Date.parse(nowIso);
+  const happened = (date: string) => Date.parse(date) <= nowMs;
+
   const map = new Map<number, string>();
   for (const ml of meetingLinks) {
     const date = ml.meetings?.meeting_date;
-    if (!date) continue;
+    if (!date || !happened(date)) continue;
     const prev = map.get(ml.contact_id);
     if (!prev || date > prev) map.set(ml.contact_id, date);
   }
   for (const i of interactions) {
     const date = i.interaction_date;
-    if (!date) continue;
+    if (!date || !happened(date)) continue;
     const prev = map.get(i.contact_id);
     if (!prev || date > prev) map.set(i.contact_id, date);
   }
@@ -111,7 +123,7 @@ export async function getDueFollowUps(userId: string): Promise<DueFollowUpEntry[
     ),
   );
   if (contacts.length === 0) return [];
-  const lastTouchMap = await buildLastTouchMap(userId, contacts.map((c) => c.id));
+  const lastTouchMap = await buildLastTouchMap(userId, contacts.map((c) => c.id), nowIso);
   return deriveDueFollowUps(contacts, lastTouchMap, nowIso);
 }
 
@@ -284,7 +296,7 @@ export async function getContactsWithLastTouch(userId: string, prefetched?: Pref
   );
   if (contacts.length === 0) return [];
 
-  const lastTouchMap = await buildLastTouchMap(userId, contacts.map((c) => c.id));
+  const lastTouchMap = await buildLastTouchMap(userId, contacts.map((c) => c.id), nowIso);
 
   return deriveContactsWithLastTouch(contacts, lastTouchMap, nowIso);
 }
@@ -318,7 +330,7 @@ export async function getRelationshipsOnTrack(userId: string, prefetched?: Prefe
     return deriveRelationshipsOnTrack([], new Map(), nowIso);
   }
 
-  const lastTouchMap = await buildLastTouchMap(userId, contacts.map((c) => c.id));
+  const lastTouchMap = await buildLastTouchMap(userId, contacts.map((c) => c.id), nowIso);
   return deriveRelationshipsOnTrack(contacts, lastTouchMap, nowIso);
 }
 

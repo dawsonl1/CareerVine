@@ -78,6 +78,37 @@ beforeEach(() => {
   h.state.respond = () => ({ data: [], error: null });
 });
 
+describe("last touch counts only what has already happened (CAR-281)", () => {
+  const base = { industry: null, photo_url: null, created_at: "2020-01-01T00:00:00.000Z", network_status: "active", first_outreach_skipped: false };
+
+  it("ignores an upcoming meeting and keeps the latest past one", async () => {
+    const past = "2020-06-01T15:00:00.000Z";
+    const future = new Date(Date.now() + 3 * 86_400_000).toISOString();
+    serveContacts(
+      [{ id: 1, name: "Scheduled Sam", follow_up_frequency_days: 30, ...base }],
+      [
+        { contact_id: 1, meetings: { meeting_date: past } },
+        { contact_id: 1, meetings: { meeting_date: future } },
+      ],
+    );
+
+    const [row] = await getContactsWithLastTouch("user-1");
+    expect(row.last_touch).toBe(past);
+    expect(row.days_since_touch).toBeGreaterThan(0);
+  });
+
+  it("treats a contact whose only meeting is upcoming as not yet contacted", async () => {
+    serveContacts(
+      [{ id: 2, name: "First Call Fay", follow_up_frequency_days: 30, ...base }],
+      [{ contact_id: 2, meetings: { meeting_date: new Date(Date.now() + 86_400_000).toISOString() } }],
+    );
+
+    const [row] = await getContactsWithLastTouch("user-1");
+    expect(row.last_touch).toBeNull();
+    expect(row.days_since_touch).toBeNull();
+  });
+});
+
 describe("getNeglectedContacts honors the first-outreach opt-out", () => {
   const base = { industry: null, photo_url: null, created_at: "2020-01-01T00:00:00.000Z", network_status: "active" };
 

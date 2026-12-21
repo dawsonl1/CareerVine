@@ -99,7 +99,7 @@ export async function getHomeCoreData(userId: string) {
   const contactIds = allContacts.map((c) => c.id);
 
   // Build last-touch map (2 queries in parallel)
-  const lastTouchMap = await buildLastTouchMap(userId, contactIds);
+  const lastTouchMap = await buildLastTouchMap(userId, contactIds, now);
 
   // ── Derive contactHealth (for lastTouchLookup) ──
   const today = startOfDay(now);
