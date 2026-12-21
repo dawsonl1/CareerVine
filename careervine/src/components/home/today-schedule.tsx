@@ -55,7 +55,7 @@ interface TodayScheduleProps {
   /** Re-runs the parent's schedule load. Required when `loadFailed` is set. */
   onRetry?: () => void;
   calendarConnected: boolean;
-  /** Height of the left column (action list) in px — used to expand hour range to fill space */
+  /** Live height of the Up Next column beside the grid, in px: the grid grows to at least match it (CAR-281). */
   availableHeight: number;
   onLogConversation?: (event: LogConversationEvent) => void;
   onEventCreated?: () => void;
@@ -99,15 +99,15 @@ const HOUR_HEIGHT = 52; // px per hour
 const MIN_EVENT_HEIGHT = 28; // minimum event block height
 const LABEL_WIDTH = 48; // width for hour labels
 const TITLE_HEIGHT = 48; // approximate height of the "Today" heading + margin
-const MAX_LATE_HOUR = 22; // don't show past 10 PM unless events exist later
-const MIN_EARLY_HOUR = 7; // don't show before 7 AM unless events exist earlier
+const MIN_END_HOUR = 17; // the grid always runs to at least 5 PM
+const MIN_EARLY_HOUR = 7; // filling height reaches back to 7 AM before it extends past 5 PM
 
 /**
  * Compute the minimum hour range needed to show all events.
  * 1 hour padding before earliest event, 1 hour after latest.
  * If no events, center around current hour with a small window.
  */
-function getMinHourRange(events: ScheduleEvent[]): [number, number] {
+export function getMinHourRange(events: ScheduleEvent[]): [number, number] {
   if (events.length === 0) {
     const currentHour = new Date().getHours();
     return [Math.max(0, currentHour - 1), Math.min(24, currentHour + 4)];
@@ -131,32 +131,30 @@ function getMinHourRange(events: ScheduleEvent[]): [number, number] {
 }
 
 /**
- * Expand the hour range to fill available space.
- * Extends toward evening (10 PM) first, then toward morning (7 AM).
- * - Won't go past MAX_LATE_HOUR (10 PM) unless events already push past it
- * - Won't go before MIN_EARLY_HOUR (7 AM) unless events already push before it
+ * The grid's hour range (CAR-281).
+ *
+ * - Always runs to at least 5 PM, and past it only when an event ends later
+ *   (getMinHourRange already pads an hour after the latest event) or when the
+ *   Up Next column beside it is taller than the grid would otherwise be.
+ * - To match that height it reaches earlier into the morning first, down to
+ *   7 AM, so extra rows go to the working day before the evening. Only then
+ *   does it extend past 5 PM (to midnight at most), and only after that before
+ *   7 AM.
+ *
+ * `availableHeight` is the grid area in px; 0 means "no height to match".
  */
-function expandHourRange(
+export function computeHourRange(
   minStart: number,
   minEnd: number,
   availableHeight: number
 ): [number, number] {
-  const hoursNeeded = Math.ceil(availableHeight / HOUR_HEIGHT);
-  let start = minStart;
-  let end = minEnd;
+  const hoursNeeded = Math.ceil(Math.max(0, availableHeight) / HOUR_HEIGHT);
+  let end = Math.min(24, Math.max(MIN_END_HOUR, minEnd));
+  let start = Math.max(0, Math.min(minStart, end - 1));
 
-  const lowerBound = Math.min(MIN_EARLY_HOUR, minStart);
-  const upperBound = Math.max(MAX_LATE_HOUR, minEnd);
-
-  // Phase 1: extend toward evening first
-  while (end - start < hoursNeeded && end < upperBound) {
-    end++;
-  }
-
-  // Phase 2: extend toward morning if still need more space
-  while (end - start < hoursNeeded && start > lowerBound) {
-    start--;
-  }
+  while (end - start < hoursNeeded && start > MIN_EARLY_HOUR) start--;
+  while (end - start < hoursNeeded && end < 24) end++;
+  while (end - start < hoursNeeded && start > 0) start--;
 
   return [start, end];
 }
@@ -548,7 +546,7 @@ export function TodaySchedule({ events, loading, loadFailed = false, onRetry, ca
   const gridAvailable = Math.max(0, availableHeight - TITLE_HEIGHT);
 
   const [startHour, endHour] = useMemo(
-    () => expandHourRange(minStart, minEnd, gridAvailable),
+    () => computeHourRange(minStart, minEnd, gridAvailable),
     [minStart, minEnd, gridAvailable]
   );
 

@@ -142,24 +142,29 @@ export default function Home() {
   // Getting-started checklist rows the user has dismissed (CAR-73).
   const [dismissedGettingStarted, setDismissedGettingStartedState] = useState<string[]>([]);
 
-  // Calendar height prediction from fast count query
-  // >= 3 items: assume 5 visible rows (suggestions will fill gaps). Never resize.
-  // < 3 items: predict small, then measure once after core data loads.
+  // Calendar height: the Today grid grows to at least the Up Next column's
+  // height (CAR-281). The count-based prediction only sizes the first paint;
+  // from then on the column is measured live, so the grid follows the list as
+  // rows load, page, or get completed. The column is `lg:self-start` so it
+  // reports its own content height rather than the grid row's (which the
+  // calendar itself can stretch), keeping the measurement free of feedback.
   const [predictedListHeight, setPredictedListHeight] = useState(0);
-  const [predictedCountLow, setPredictedCountLow] = useState(false); // true if count < 3
-  const leftColRef = useRef<HTMLDivElement>(null);
   const [measuredListHeight, setMeasuredListHeight] = useState(0);
 
-  // Only measure once after core data loads, and only if count was low
-  useEffect(() => {
-    if (!predictedCountLow || !dataLoaded || !leftColRef.current) return;
-    // Measure once, then stop
-    setMeasuredListHeight(leftColRef.current.clientHeight);
-  }, [predictedCountLow, dataLoaded]);
+  // A callback ref, not a mount effect: the column first renders after the
+  // loading and signed-out early returns, so an effect with [] deps would run
+  // while it did not exist yet and never attach. React 19 runs the returned
+  // cleanup when the element unmounts.
+  const observeLeftCol = useCallback((el: HTMLDivElement | null) => {
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(([entry]) => {
+      setMeasuredListHeight(Math.round(entry.contentRect.height));
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
 
-  const calendarAvailableHeight = predictedCountLow && measuredListHeight > 0
-    ? measuredListHeight
-    : predictedListHeight;
+  const calendarAvailableHeight = measuredListHeight > 0 ? measuredListHeight : predictedListHeight;
 
   // Suggestions
   const {
@@ -368,8 +373,7 @@ export default function Home() {
       const PAGINATION_HEIGHT = 52;
 
       if (totalItems < 3) {
-        // Few items — predict with +2 buffer, then measure once after core data loads
-        setPredictedCountLow(true);
+        // Few items: predict with a +2 buffer until the live measurement lands
         const visibleRows = totalItems + 2;
         const height = TITLE_HEIGHT + FILTER_HEIGHT + visibleRows * ROW_HEIGHT;
         setPredictedListHeight(height);
@@ -379,7 +383,7 @@ export default function Home() {
         setPredictedListHeight(height);
       }
     } catch {
-      // silent — calendar will just use minimum range
+      // silent: the live measurement sizes the calendar once the list renders
     }
   }, [user]);
 
@@ -909,7 +913,7 @@ export default function Home() {
         {/* ═══ Band 2: Workspace ═══ */}
         <div className="grid grid-cols-1 lg:grid-cols-[1fr_340px] gap-8 mb-8">
           {/* Left: Unified action list */}
-          <div ref={leftColRef}>
+          <div ref={observeLeftCol} className="lg:self-start">
             {/* The suggestion rows are merged into unifiedItems, so both sources
                 failing just makes them absent — indistinguishable from having
                 none. A banner above the list keeps the rest of it usable while
