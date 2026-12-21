@@ -71,7 +71,9 @@ const contact = { id: 7, name: "Ada Lovelace", contact_emails: [] };
 
 beforeEach(() => {
   vi.clearAllMocks();
-  window.location.hash = "";
+  // Overview is the default tab since CAR-281; these cases exercise the
+  // Timeline tab, so they open the page on it explicitly.
+  window.location.hash = "#timeline";
   q.getContactById.mockResolvedValue(contact);
   q.getGmailConnection.mockResolvedValue(null);
   q.getMeetingsForContact.mockResolvedValue([]);

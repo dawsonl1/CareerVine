@@ -81,9 +81,9 @@ vi.mock("@/components/contacts/contact-emails-tab", () => ({
   ContactEmailsTab: () => <p>emails tab</p>,
 }));
 vi.mock("@/components/contacts/contact-profile-card", () => ({
-  ContactProfileCard: () => <div />,
+  ContactProfileCard: ({ variant }: { variant?: string }) => <div data-testid={`profile-card-${variant ?? "full"}`} />,
 }));
-vi.mock("@/components/contacts/contact-about-card", () => ({ ContactAboutCard: () => <div /> }));
+vi.mock("@/components/contacts/contact-about-card", () => ({ ContactAboutCard: () => <div data-testid="about-card" /> }));
 vi.mock("@/components/contacts/contact-experience-card", () => ({
   ContactExperienceCard: () => <div />,
 }));
@@ -112,7 +112,9 @@ function relatedReadsResolve() {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  window.location.hash = "";
+  // Overview is the default tab since CAR-281; these cases exercise the
+  // Timeline tab, so they open the page on it explicitly.
+  window.location.hash = "#timeline";
   q.getContactById.mockResolvedValue({
     id: 7,
     name: "Ada Lovelace",
@@ -133,6 +135,19 @@ async function renderPage() {
   // would not work: that lives in ContactProfileCard, which is doubled above.
   await waitFor(() => expect(screen.queryByRole("button", { name: "Timeline" })).toBeTruthy());
 }
+
+describe("contact detail layout (CAR-281)", () => {
+  it("opens on the Overview tab, with the person's details there and a full-width header", async () => {
+    window.location.hash = "";
+    await renderPage();
+    expect(screen.getByRole("button", { name: "Overview" })).toBeTruthy();
+    expect(screen.getByTestId("profile-card-header")).toBeTruthy();
+    expect(screen.getByTestId("profile-card-details")).toBeTruthy();
+    expect(screen.getByTestId("about-card")).toBeTruthy();
+    // A failed activity read does not blank the Overview: it never used that data.
+    expect(screen.queryByText(FAILED)).toBeNull();
+  });
+});
 
 describe("contact detail related-data load failure", () => {
   it("renders the retryable error state on the Timeline tab, not its empty copy", async () => {

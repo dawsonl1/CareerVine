@@ -64,6 +64,9 @@ type Attachment = {
 };
 
 const TABS = [
+  // CAR-281: who the person is lives in its own first tab instead of a narrow
+  // sidebar, so the page reads top to bottom at full width.
+  { key: "overview", label: "Overview" },
   { key: "timeline", label: "Timeline" },
   { key: "actions", label: "Actions" },
   { key: "emails", label: "Emails" },
@@ -161,7 +164,7 @@ export default function ContactDetailPage() {
       const hash = window.location.hash.replace("#", "") as TabKey;
       if (TABS.some((t) => t.key === hash)) return hash;
     }
-    return "timeline";
+    return "overview";
   });
 
   const changeTab = (tab: TabKey) => {
@@ -453,24 +456,20 @@ export default function ContactDetailPage() {
           </button>
         </div>
 
-        {/* Two-column layout */}
-        <div className="flex flex-col md:flex-row gap-7">
-          {/* Left sidebar */}
-          <aside className="w-full md:w-80 md:shrink-0 space-y-5 md:sticky md:top-6 md:self-start">
-            <ContactProfileCard
-              contact={contact}
-              userId={user!.id}
-              onEdit={() => setEditing(true)}
-              onDelete={handleDelete}
-              onContactUpdate={loadContact}
-            />
-            <ContactAboutCard contact={contact} />
-            <ContactExperienceCard contact={contact} />
-            <ContactFollowUpStatus contactId={contactId} />
-          </aside>
+        {/* Full-width layout (CAR-281): identity header, then actions, then tabs.
+            The person's details moved from a narrow sidebar into the Overview
+            tab, so nothing is squeezed into a 320px column. */}
+        <div className="space-y-5">
+          <ContactProfileCard
+            variant="header"
+            contact={contact}
+            userId={user!.id}
+            onEdit={() => setEditing(true)}
+            onDelete={handleDelete}
+            onContactUpdate={loadContact}
+          />
 
-          {/* Main content */}
-          <main className="flex-1 min-w-0 space-y-5">
+          <main className="min-w-0 space-y-5">
             {/* Quick actions */}
             <ContactQuickActions
               contact={contact}
@@ -536,19 +535,38 @@ export default function ContactDetailPage() {
                   banner instead, exactly as on the outreach page — two of the
                   five callers are re-reads after a successful write, and wiping
                   the tab for those discards data the user can still use. */}
-              {relatedLoadFailed && !relatedLoaded && activeTab !== "emails" ? (
+              {relatedLoadFailed && !relatedLoaded && activeTab !== "emails" && activeTab !== "overview" ? (
                 <LoadErrorState
                   message="Couldn't load this contact's activity."
                   onRetry={() => void loadRelatedData()}
                 />
               ) : (
                 <>
-                {relatedLoadFailed && relatedLoaded && activeTab !== "emails" && (
+                {relatedLoadFailed && relatedLoaded && activeTab !== "emails" && activeTab !== "overview" && (
                   <LoadErrorBanner
                     className="mb-4"
                     message="Couldn't refresh this contact's activity. Showing what was already loaded."
                     onRetry={() => void loadRelatedData()}
                   />
+                )}
+                {activeTab === "overview" && (
+                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
+                    <div className="space-y-5">
+                      <ContactProfileCard
+                        variant="details"
+                        contact={contact}
+                        userId={user!.id}
+                        onEdit={() => setEditing(true)}
+                        onDelete={handleDelete}
+                        onContactUpdate={loadContact}
+                      />
+                      <ContactFollowUpStatus contactId={contactId} />
+                    </div>
+                    <div className="space-y-5">
+                      <ContactAboutCard contact={contact} />
+                      <ContactExperienceCard contact={contact} />
+                    </div>
+                  </div>
                 )}
                 {activeTab === "actions" && (
                   <ContactActionsTab

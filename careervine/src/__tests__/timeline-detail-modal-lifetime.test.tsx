@@ -101,7 +101,8 @@ import ContactDetailPage from "@/app/contacts/[id]/page";
 beforeEach(() => {
   vi.clearAllMocks();
   mounts.count = 0;
-  window.location.hash = "";
+  // Overview is the default tab since CAR-281; this case drives the Timeline.
+  window.location.hash = "#timeline";
   q.getContactById.mockResolvedValue({
     id: 7,
     name: "Ada Lovelace",
