@@ -44,6 +44,8 @@ const ALLOWLIST: Record<string, string> = {
     "network_status / stage_override metadata behind assertContactOwned; activateContactIfDormant needs a conditional .in() filter the chokepoint does not express",
   "lib/company-queries.ts": "network_status / stage_override metadata",
   "lib/gmail.ts": "email sync watermark + reply-based activation metadata",
+  "lib/data/outreach-promotion.ts":
+    "CAR-281 outreach promotion/demotion: network_status + outreach_promoted_at metadata, conditional on the current status",
   "lib/import-db-helpers.ts": "photo_url after R2 storage upload",
   "lib/apify/scrape-service.ts": "scrape failure counters",
   "app/api/contacts/[id]/photo/route.ts": "photo_url upload/delete",

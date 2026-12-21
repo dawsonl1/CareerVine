@@ -602,6 +602,22 @@ const DATA_TABLES: Record<string, Record<string, Entry>> = {
     getRecentlyTouchedContactIds: { kind: "scoped" },
     RECENT_OUTBOUND_DAYS: { kind: "context" },
   },
+  // CAR-281. Reached from the send path, the scheduled-email insert/cancel
+  // (shared with MCP's schedule/cancel tools) and the follow-up cron's sweep.
+  // Every leg filters user_id directly or through a user-owned embed
+  // (email_messages / meetings / email_follow_ups), and contact ids always
+  // come from a user-scoped read first.
+  "@/lib/data/outreach-promotion": {
+    OUTREACH_DEMOTION_DAYS: { kind: "context" },
+    promoteForOutreach: { kind: "scoped" },
+    contactIdsForAddress: { kind: "scoped" },
+    hasEngagementSince: { kind: "scoped" },
+    hasOutreachInFlight: { kind: "scoped" },
+    lastOutboundSince: { kind: "scoped" },
+    makePromotionPermanent: { kind: "scoped" },
+    demoteToProspect: { kind: "scoped" },
+    undoPromotionAfterCancel: { kind: "scoped" },
+  },
   "@/lib/data/postgrest": {
     escapeIlike: { kind: "context" },
     chunkList: { kind: "context" },

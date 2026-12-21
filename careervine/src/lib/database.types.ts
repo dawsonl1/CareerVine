@@ -1199,6 +1199,7 @@ export type Database = {
           network_scope: string | null
           network_status: string
           notes: string | null
+          outreach_promoted_at: string | null
           persona: string | null
           photo_url: string | null
           preferred_contact_method: string | null
@@ -1236,6 +1237,7 @@ export type Database = {
           network_scope?: string | null
           network_status?: string
           notes?: string | null
+          outreach_promoted_at?: string | null
           persona?: string | null
           photo_url?: string | null
           preferred_contact_method?: string | null
@@ -1273,6 +1275,7 @@ export type Database = {
           network_scope?: string | null
           network_status?: string
           notes?: string | null
+          outreach_promoted_at?: string | null
           persona?: string | null
           photo_url?: string | null
           preferred_contact_method?: string | null

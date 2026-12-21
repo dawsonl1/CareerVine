@@ -37,12 +37,15 @@ const state: MockState = { sentToday: 0, emailRows: [], capError: null, provenan
 const tablesTouched: string[] = [];
 const upserts: Array<{ table: string; row: Record<string, unknown> }> = [];
 const inserts: Array<{ table: string; row: Record<string, unknown> }> = [];
+const contactUpdates: Array<{ payload: Record<string, unknown>; filters: unknown[][] }> = [];
 
 function makeBuilder(table: string) {
-  let op: "select" | "upsert" | "insert" = "select";
+  let op: "select" | "upsert" | "insert" | "update" = "select";
+  let update: { payload: Record<string, unknown>; filters: unknown[][] } | null = null;
 
   const resolveResult = () => {
     if (op === "upsert" || op === "insert") return { error: null };
+    if (op === "update") return { error: null, count: 1 };
     if (table === "email_messages") return { count: state.sentToday, error: state.capError };
     if (table === "contact_emails") return { data: state.emailRows, error: state.provenanceError };
     return { data: [] };
@@ -50,8 +53,17 @@ function makeBuilder(table: string) {
 
   const chain: Record<string, unknown> = {};
   for (const m of ["select", "eq", "gte", "in", "limit", "order"]) {
-    chain[m] = () => chain;
+    chain[m] = (...args: unknown[]) => {
+      update?.filters.push([m, ...args]);
+      return chain;
+    };
   }
+  chain.update = (payload: Record<string, unknown>) => {
+    op = "update";
+    update = { payload, filters: [] };
+    if (table === "contacts") contactUpdates.push(update);
+    return chain;
+  };
   chain.upsert = (row: Record<string, unknown>) => {
     op = "upsert";
     upserts.push({ table, row });
@@ -97,6 +109,7 @@ beforeEach(() => {
   tablesTouched.length = 0;
   upserts.length = 0;
   inserts.length = 0;
+  contactUpdates.length = 0;
   sendEmailMock.mockClear();
 });
 
@@ -169,8 +182,20 @@ describe("sendTrackedEmail", () => {
     expect(rows.map((r) => r.contact_id)).toEqual([7, 9]);
   });
 
-  it("never writes the contacts table — outbound sends do not graduate tiers", async () => {
+  // CAR-281 replaced "outbound sends never graduate tiers": emailing a
+  // prospect now promotes them, and the write is conditional on their status
+  // so an already-active contact is never stamped (or later demoted).
+  it("promotes a prospect/bench recipient to active, stamped, and touches nothing else on contacts", async () => {
     state.emailRows = [{ contact_id: 7, source: "verified", bounced_at: null }];
+    await sendTrackedEmail(USER, OPTS);
+    expect(tablesTouched).toContain("contacts");
+    const promote = contactUpdates.at(-1);
+    expect(promote?.payload).toMatchObject({ network_status: "active" });
+    expect(Object.keys(promote?.payload ?? {}).sort()).toEqual(["network_status", "outreach_promoted_at"]);
+    expect(promote?.filters).toContainEqual(["in", "network_status", ["prospect", "bench"]]);
+  });
+
+  it("does not touch contacts when the recipient matches no contact", async () => {
     await sendTrackedEmail(USER, OPTS);
     expect(tablesTouched).not.toContain("contacts");
   });

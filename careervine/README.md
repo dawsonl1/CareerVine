@@ -241,6 +241,12 @@ goes wrong: words in either order, stray spaces, missing accents. Results come b
 closest-match first, so the person whose name you typed leads, ahead of everyone who
 merely shares a company or a tag with them.
 
+Your network follows your outreach. Email a prospect, or schedule an email to them,
+and they move into My network straight away. If they never answer, they drop back to
+Prospects a week after your last email, so the people in your network are the ones
+actually talking to you. A reply, a meeting or a logged conversation keeps them for
+good, and anyone you added to your network yourself stays put.
+
 Work history and education read in the order a person would tell it: whatever they
 are doing now, then everything before it, newest first. The same ranking decides the
 role shown under their name on the profile, in search, and on every contact card, so

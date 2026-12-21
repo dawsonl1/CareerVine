@@ -5,6 +5,7 @@ import { withCronGuard } from "@/lib/cron-guard";
 import { recordDriverBeat, SEND_WATCHER, QSTASH_SAFETY_NET } from "@/lib/watcher-health";
 import { createSupabaseServiceClient } from "@/lib/supabase/service-client";
 import { getGmailClient } from "@/lib/gmail-send-core";
+import { sweepOutreachPromotions } from "@/lib/outreach-promotion-sweep";
 import { activateContactByEmail } from "@/lib/gmail";
 import { buildOwnAddressSet, parseEmailAddress, isBounceSenderAddress } from "@/lib/gmail-helpers";
 import { sendTrackedEmail, SendPolicyError } from "@/lib/email-send";
@@ -49,7 +50,21 @@ export async function POST(req: NextRequest) {
         createSupabaseServiceClient(),
         source === "watcher" ? SEND_WATCHER : QSTASH_SAFETY_NET,
       );
-      return withCronGuard("/api/cron/send-follow-ups", () => runJob());
+      return withCronGuard("/api/cron/send-follow-ups", async () => {
+        const response = await runJob();
+        // Outreach demotion (CAR-281): unanswered outreach sends a promoted
+        // prospect back a week after its last email. Runs after the sends so a
+        // step that just went out counts as the latest email. error-tolerated:
+        // the sweep is idempotent and retries on the next run; it must never
+        // turn a successful send run into a failed one.
+        try {
+          const swept = await sweepOutreachPromotions(createSupabaseServiceClient());
+          if (swept.demoted || swept.madePermanent) console.log("[outreach-sweep]", swept);
+        } catch (err) {
+          console.error("[outreach-sweep] failed:", err);
+        }
+        return response;
+      });
     },
     // The A1 watcher cannot produce a QStash signature, and it is what makes
     // follow-ups land within ~15s of coming due rather than up to an hour late.

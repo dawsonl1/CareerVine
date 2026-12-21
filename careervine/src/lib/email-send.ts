@@ -24,10 +24,10 @@
  *   - bounced-address refusal
  *   - pattern-guessed-address warning
  *   - sent-message caching + interaction logging
- *   - NO tier auto-graduation: an outbound cold email isn't a
- *     relationship yet. Graduation happens on their reply (gmail sync /
- *     follow-up reply detection), a manually logged interaction, or a
- *     meeting link.
+ *   - outreach promotion (CAR-281): a prospect/bench recipient becomes an
+ *     active contact, stamped so that unanswered outreach can send them back
+ *     to prospects a week after its last email (lib/data/outreach-promotion.ts).
+ *     A reply, meeting or logged interaction makes it permanent.
  */
 
 import "server-only";
@@ -35,6 +35,7 @@ import "server-only";
 import { createSupabaseServiceClient } from "@/lib/supabase/service-client";
 import { sendEmail, getConnection, type ComposeEmailOptions } from "@/lib/gmail-send-core";
 import { reconcileThreadReadState } from "@/lib/email-read";
+import { promoteForOutreach } from "@/lib/data/outreach-promotion";
 import { EmailDirection, GmailLabel } from "@/lib/constants";
 import { trackServer, checkCompaniesEmailedMilestone } from "@/lib/analytics/server";
 import { must } from "@/lib/data/client";
@@ -191,6 +192,18 @@ export async function sendTrackedEmail(
       await reconcileThreadReadState(service, userId, [result.threadId], { syncGmail: true });
     } catch (err) {
       console.error("Failed to mark replied thread read:", err);
+    }
+  }
+
+  // Outreach promotion (CAR-281): emailing a prospect makes them a contact.
+  // error-tolerated: the mail is already gone, so a failed promotion must not
+  // turn a delivered send into a reported failure; the contact just stays a
+  // prospect until the next send.
+  if (matchedContactIds.length > 0) {
+    try {
+      await promoteForOutreach(service, userId, matchedContactIds, sentAt);
+    } catch (err) {
+      console.error("Failed to promote prospect after send:", err);
     }
   }
 

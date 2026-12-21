@@ -25,6 +25,8 @@ import {
 } from "@/lib/follow-up-helpers";
 import { zonedDateParts, zonedTimeOfDay } from "@/lib/timezone";
 import { paginateAll } from "@/lib/data/postgrest";
+import { must } from "@/lib/data/client";
+import { contactIdsForAddress, promoteForOutreach, undoPromotionAfterCancel } from "@/lib/data/outreach-promotion";
 
 type EmailClient = SupabaseClient<Database>;
 
@@ -64,6 +66,18 @@ export async function insertScheduledEmail(client: EmailClient, userId: string, 
     .select()
     .single();
   if (error) throw error;
+
+  // Outreach promotion (CAR-281): scheduling an email to a prospect makes them
+  // a contact right away. error-tolerated: the email is scheduled either way;
+  // a failed promotion only leaves them a prospect until it sends, when the
+  // send path promotes them again.
+  try {
+    const ids = await contactIdsForAddress(client, userId, input.to);
+    if (input.matchedContactId) ids.push(input.matchedContactId);
+    await promoteForOutreach(client, userId, ids);
+  } catch (err) {
+    console.error("Failed to promote prospect after scheduling:", err);
+  }
   return data;
 }
 
@@ -241,6 +255,27 @@ export async function cancelScheduledEmailCascade(
   // Only after the cancel actually landed: a sequence whose opening email
   // will never send must not keep firing follow-ups (CAR-136).
   await cancelFollowUpsForScheduledEmail(client, userId, scheduledEmailId, now);
+
+  // Undo the outreach promotion this email caused (CAR-281), for anyone with
+  // nothing else going on. error-tolerated: the cancel itself landed; a missed
+  // undo is caught a week later by the demotion sweep.
+  try {
+    const row = must(
+      await client
+        .from("scheduled_emails")
+        .select("recipient_email, matched_contact_id")
+        .eq("id", scheduledEmailId)
+        .eq("user_id", userId)
+        .maybeSingle(),
+    );
+    if (row) {
+      const ids = await contactIdsForAddress(client, userId, row.recipient_email);
+      if (row.matched_contact_id) ids.push(row.matched_contact_id);
+      await undoPromotionAfterCancel(client, userId, ids, now);
+    }
+  } catch (err) {
+    console.error("Failed to undo outreach promotion after cancel:", err);
+  }
   return true;
 }
 
