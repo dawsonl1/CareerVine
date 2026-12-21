@@ -1279,6 +1279,8 @@ describe("web-vs-MCP parity (contacts due / on-track / streak)", () => {
           name: n.name,
           days_since_touch: n.days_since_touch,
           cadence_days: n.follow_up_frequency_days,
+          status: n.status,
+          days_until_due: n.days_until_due,
         }))
         .slice(0, 15),
     );

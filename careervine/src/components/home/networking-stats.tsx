@@ -24,13 +24,7 @@ interface NetworkHealthData {
   total: number;
 }
 
-interface NeglectedContact {
-  id: number;
-  name: string;
-  photo_url: string | null;
-  days_since_touch: number | null;
-  follow_up_frequency_days: number | null;
-}
+import type { NeglectedContact } from "@/lib/rules/neglected";
 
 interface HomeStatsData {
   meetings: { current: number; previous: number };

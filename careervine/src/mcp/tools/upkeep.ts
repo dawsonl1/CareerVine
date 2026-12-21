@@ -313,7 +313,7 @@ export function registerUpkeepTools(server: McpServer): void {
     {
       title: "Get network health",
       description:
-        "How am I doing? Networking streak, relationships-on-track ratio, most-neglected contacts (with the full count, so you can tell a short list from a short tail), per-tier counts, and last-30-day activity totals.",
+        "How am I doing? Networking streak, relationships-on-track ratio, the active network in reach-out priority order (overdue first, then never contacted, due soon, and on track by days until the next check-in; each entry carries status and days_until_due, and neglectedTotal is the full count), per-tier counts, and last-30-day activity totals.",
       inputSchema: {
         neglected_limit: z
           .number()
@@ -321,7 +321,7 @@ export function registerUpkeepTools(server: McpServer): void {
           .min(1)
           .max(200)
           .optional()
-          .describe("How many neglected contacts to list (default 15). neglectedTotal always reports the real count."),
+          .describe("How many contacts to list from the top of the priority order (default 15). neglectedTotal always reports the full count."),
       },
       annotations: { readOnlyHint: true },
     },

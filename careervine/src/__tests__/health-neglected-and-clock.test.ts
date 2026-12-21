@@ -81,14 +81,14 @@ beforeEach(() => {
 describe("getNeglectedContacts honors the first-outreach opt-out", () => {
   const base = { industry: null, photo_url: null, created_at: "2020-01-01T00:00:00.000Z", network_status: "active" };
 
-  it("omits a never-contacted contact the user explicitly skipped", async () => {
+  it("lists a never-contacted contact the user explicitly skipped last, not as urgent (CAR-281)", async () => {
     serveContacts([
       { id: 1, name: "Skipped Sam", follow_up_frequency_days: 30, first_outreach_skipped: true, ...base },
       { id: 2, name: "Untouched Uma", follow_up_frequency_days: 30, first_outreach_skipped: false, ...base },
     ]);
 
     const neglected = await getNeglectedContacts("user-1");
-    expect(neglected.map((c) => c.id)).toEqual([2]);
+    expect(neglected.map((c) => c.id)).toEqual([2, 1]);
   });
 
   it("keeps an overdue contact that HAS been contacted even when the flag is set", async () => {

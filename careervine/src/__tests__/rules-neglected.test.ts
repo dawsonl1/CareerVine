@@ -28,29 +28,50 @@ describe("deriveNeglectedContacts", () => {
     expect(out.map((c) => c.id)).toEqual([1]);
   });
 
-  it("flags contacts 2x+ past their cadence and ignores contacts without one", () => {
+  it("lists every active contact, colored by the donut's thresholds (CAR-281)", () => {
     const out = deriveNeglectedContacts([
-      row({ id: 1, days_since_touch: 60, follow_up_frequency_days: 30 }), // exactly 2x → neglected
-      row({ id: 2, days_since_touch: 59, follow_up_frequency_days: 30 }), // under 2x → fine
-      row({ id: 3, days_since_touch: 500, follow_up_frequency_days: null }), // no cadence → never neglected
+      row({ id: 1, days_since_touch: 31, follow_up_frequency_days: 30 }), // ratio 1.03 → overdue
+      row({ id: 2, days_since_touch: 30, follow_up_frequency_days: 30 }), // ratio 1.0 → due soon
+      row({ id: 3, days_since_touch: 26, follow_up_frequency_days: 30 }), // ratio 0.87 → due soon
+      row({ id: 4, days_since_touch: 25, follow_up_frequency_days: 30 }), // ratio 0.83 → healthy
+      row({ id: 5, days_since_touch: 500, follow_up_frequency_days: null }), // no cadence, still listed
+      row({ id: 6, days_since_touch: null }), // never contacted
     ]);
-    expect(out.map((c) => c.id)).toEqual([1]);
+    const status = Object.fromEntries(out.map((c) => [c.id, c.status]));
+    expect(status).toEqual({ 1: "overdue", 2: "due_soon", 3: "due_soon", 4: "healthy", 5: "no_cadence", 6: "never" });
+    expect(out.find((c) => c.id === 1)?.days_until_due).toBe(-1);
+    expect(out.find((c) => c.id === 5)?.days_until_due).toBeNull();
   });
 
-  it("treats never-contacted as neglected unless first outreach was skipped", () => {
+  it("orders overdue, never contacted, due soon, healthy, then the undated tail", () => {
     const out = deriveNeglectedContacts([
-      row({ id: 1, days_since_touch: null, first_outreach_skipped: false }),
-      row({ id: 2, days_since_touch: null, first_outreach_skipped: true }),
+      row({ id: 1, name: "Healthy late", days_since_touch: 10, follow_up_frequency_days: 90 }), // due in 80
+      row({ id: 2, name: "Healthy soon", days_since_touch: 70, follow_up_frequency_days: 90 }), // due in 20
+      row({ id: 3, name: "Due soon", days_since_touch: 170, follow_up_frequency_days: 180 }), // due in 10
+      row({ id: 4, name: "Overdue a bit", days_since_touch: 95, follow_up_frequency_days: 90 }), // -5
+      row({ id: 5, name: "Overdue a lot", days_since_touch: 200, follow_up_frequency_days: 90 }), // -110
+      row({ id: 6, name: "Never", days_since_touch: null, follow_up_frequency_days: 90 }),
+      row({ id: 7, name: "No cadence", days_since_touch: 5, follow_up_frequency_days: null }),
     ]);
-    expect(out.map((c) => c.id)).toEqual([1]);
+    expect(out.map((c) => c.id)).toEqual([5, 4, 6, 3, 2, 1, 7]);
   });
 
-  it("sorts by overdue ratio, never-contacted first", () => {
+  it("keeps a healthy contact behind every due-soon one even when it is due sooner in days", () => {
+    // 90-day cadence due in 20 (healthy) vs 180-day cadence due in 25 (due soon):
+    // color order wins over raw days, so the list never goes green before yellow.
     const out = deriveNeglectedContacts([
-      row({ id: 1, days_since_touch: 90, follow_up_frequency_days: 30 }), // ratio 3
-      row({ id: 2, days_since_touch: 300, follow_up_frequency_days: 30 }), // ratio 10
-      row({ id: 3, days_since_touch: null }), // ratio sentinel 999 → first
+      row({ id: 1, days_since_touch: 70, follow_up_frequency_days: 90 }),
+      row({ id: 2, days_since_touch: 155, follow_up_frequency_days: 180 }),
     ]);
-    expect(out.map((c) => c.id)).toEqual([3, 2, 1]);
+    expect(out.map((c) => [c.id, c.status])).toEqual([[2, "due_soon"], [1, "healthy"]]);
+  });
+
+  it("sorts a never-contacted contact with a silenced first-outreach nag into the tail", () => {
+    const out = deriveNeglectedContacts([
+      row({ id: 1, name: "Skipped", days_since_touch: null, first_outreach_skipped: true }),
+      row({ id: 2, name: "Untouched", days_since_touch: null, first_outreach_skipped: false }),
+      row({ id: 3, name: "Healthy", days_since_touch: 1, follow_up_frequency_days: 30 }),
+    ]);
+    expect(out.map((c) => c.id)).toEqual([2, 3, 1]);
   });
 });

@@ -255,9 +255,10 @@ describe("consolidated rollups equal their standalone fetches (CAR-229)", () => 
     // Falsification: the three assertions above would also pass if every
     // rollup returned nothing. Pin the fixture's actual shape so they cannot.
     expect(health).toEqual({ healthy: 1, dueSoon: 0, overdue: 1, neverContacted: 1, noCadence: 1, total: 4 });
-    // Cara (never contacted) sorts above Bob (5.7x his cadence) — the rule
-    // ranks a never-contacted person at the top of the worst-first order.
-    expect(neglected.map((c) => c.id)).toEqual([3, 2]);
+    // The full priority list (CAR-281): Bob (overdue, 5.7x his cadence), then
+    // Cara (never contacted), then the healthy contact, then the one with no
+    // cadence in the undated tail.
+    expect(neglected.map((c) => c.id)).toEqual([2, 3, 1, 4]);
     expect(onTrack.total).toBe(4);
     expect(onTrack.onTrack).toBe(1);
   });

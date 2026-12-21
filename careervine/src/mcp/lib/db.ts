@@ -1012,7 +1012,8 @@ export async function getNetworkHealth(neglectedLimit = 15) {
     streakDays: streakRes.streak,
     // Caller-controlled (CAR-262). A fixed 15 with no parameter and no total
     // read as "these are the neglected contacts" when it meant "here are the
-    // worst 15 of however many".
+    // worst 15 of however many". Since CAR-281 the list is the whole active
+    // network in priority order, and each entry's status says how urgent it is.
     neglectedTotal: neglectedRes.length,
     neglectedContacts: neglectedRes
       .map((n) => ({
@@ -1020,6 +1021,8 @@ export async function getNetworkHealth(neglectedLimit = 15) {
         name: n.name,
         days_since_touch: n.days_since_touch,
         cadence_days: n.follow_up_frequency_days,
+        status: n.status,
+        days_until_due: n.days_until_due,
       }))
       .slice(0, neglectedLimit),
     last30Days: {

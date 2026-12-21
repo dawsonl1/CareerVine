@@ -4,14 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { ContactAvatar } from "@/components/contacts/contact-avatar";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-
-interface NeglectedContact {
-  id: number;
-  name: string;
-  photo_url: string | null;
-  days_since_touch: number | null;
-  follow_up_frequency_days: number | null;
-}
+import type { NeglectedContact, ReachOutStatus } from "@/lib/rules/neglected";
 
 interface NeglectedContactsProps {
   contacts: NeglectedContact[];
@@ -19,15 +12,26 @@ interface NeglectedContactsProps {
 
 const PAGE_SIZE = 20; // 5x4 grid
 
-function getAttentionReason(c: NeglectedContact): { label: string; borderClass: string } {
+// Same colors as the health donut (network-donut.tsx), so a contact reads the
+// same in both places. Order matches the rule's priority order.
+const STATUS_STYLE: Record<ReachOutStatus, { ring: string; label: string }> = {
+  overdue: { ring: "ring-[#e05555]", label: "Overdue" },
+  never: { ring: "ring-[#9e9e9e]", label: "Never contacted" },
+  due_soon: { ring: "ring-[#ff9800]", label: "Due soon" },
+  healthy: { ring: "ring-[#4caf50]", label: "On track" },
+  no_cadence: { ring: "ring-[#e0e0e0]", label: "No cadence" },
+};
+const LEGEND_ORDER: ReachOutStatus[] = ["overdue", "never", "due_soon", "healthy", "no_cadence"];
+
+const plural = (n: number) => `${n} day${n === 1 ? "" : "s"}`;
+
+function reachOutLabel(c: NeglectedContact): string {
   const cadence = c.follow_up_frequency_days ? ` · every ${c.follow_up_frequency_days}d` : "";
-  if (c.days_since_touch === null) {
-    return { label: `Never contacted${cadence}`, borderClass: "ring-[#9e9e9e]" };
-  }
-  return {
-    label: `${c.days_since_touch}d since contact${cadence}`,
-    borderClass: "ring-[#e05555]",
-  };
+  if (c.days_since_touch === null) return `Never contacted${cadence}`;
+  if (c.days_until_due === null) return `${c.days_since_touch}d since contact`;
+  if (c.days_until_due < 0) return `${plural(-c.days_until_due)} overdue${cadence}`;
+  if (c.days_until_due === 0) return `Due today${cadence}`;
+  return `Reach out in ${plural(c.days_until_due)}${cadence}`;
 }
 
 export function NeglectedContacts({ contacts }: NeglectedContactsProps) {
@@ -36,9 +40,9 @@ export function NeglectedContacts({ contacts }: NeglectedContactsProps) {
   if (contacts.length === 0) {
     return (
       <div className="rounded-xl bg-surface-container-low p-4 text-center">
-        <p className="text-lg text-primary font-medium">All caught up</p>
+        <p className="text-lg text-foreground font-medium">No contacts yet</p>
         <p className="text-base text-muted-foreground mt-0.5">
-          No relationships need urgent attention
+          Add contacts and set a check-in cadence to see who to reach out to next
         </p>
       </div>
     );
@@ -51,7 +55,7 @@ export function NeglectedContacts({ contacts }: NeglectedContactsProps) {
     <div>
       <div className="flex items-center justify-between mb-3">
         <p className="text-lg font-medium text-foreground">
-          Needs Attention
+          Reach out next
           <span className="text-base text-muted-foreground font-normal ml-2">
             {contacts.length}
           </span>
@@ -79,22 +83,21 @@ export function NeglectedContacts({ contacts }: NeglectedContactsProps) {
         )}
       </div>
 
-      {/* Legend */}
-      <div className="flex items-center gap-4 mb-3">
-        <div className="flex items-center gap-1.5">
-          <span className="w-3 h-3 rounded-full ring-[2.5px] ring-[#e05555] bg-transparent" />
-          <span className="text-sm text-muted-foreground">Overdue</span>
-        </div>
-        <div className="flex items-center gap-1.5">
-          <span className="w-3 h-3 rounded-full ring-[2.5px] ring-[#9e9e9e] bg-transparent" />
-          <span className="text-sm text-muted-foreground">Never contacted</span>
-        </div>
+      {/* Legend: only the statuses actually in the list, in priority order */}
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 mb-3">
+        {LEGEND_ORDER.filter((st) => contacts.some((c) => c.status === st)).map((st) => (
+          <div key={st} className="flex items-center gap-1.5">
+            <span className={`w-3 h-3 rounded-full ring-[2.5px] bg-transparent ${STATUS_STYLE[st].ring}`} />
+            <span className="text-sm text-muted-foreground">{STATUS_STYLE[st].label}</span>
+          </div>
+        ))}
       </div>
 
       {/* Photo grid */}
       <div className="grid grid-cols-5 gap-3">
         {pageContacts.map((c) => {
-          const { label, borderClass } = getAttentionReason(c);
+          const label = reachOutLabel(c);
+          const borderClass = STATUS_STYLE[c.status].ring;
           return (
             <Link
               key={c.id}
