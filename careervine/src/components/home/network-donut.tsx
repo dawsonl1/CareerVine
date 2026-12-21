@@ -106,8 +106,8 @@ export function NetworkDonut({ data }: NetworkDonutProps) {
         )}
       </div>
 
-      {/* Legend: one segment per line, left-aligned so the dots form a column */}
-      <div className="flex flex-col items-start gap-1.5">
+      {/* Legend: one segment per line, pinned to the left edge under the chart */}
+      <div className="self-start flex flex-col items-start gap-1.5">
         {arcs.map((arc) => (
           <span key={arc.key} className="flex items-center gap-2 text-sm text-muted-foreground">
             <span
