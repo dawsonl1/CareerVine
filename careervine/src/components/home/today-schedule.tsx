@@ -100,7 +100,8 @@ const MIN_EVENT_HEIGHT = 28; // minimum event block height
 const LABEL_WIDTH = 48; // width for hour labels
 const TITLE_HEIGHT = 48; // approximate height of the "Today" heading + margin
 const MIN_END_HOUR = 17; // the grid always runs to at least 5 PM
-const MIN_EARLY_HOUR = 7; // filling height reaches back to 7 AM before it extends past 5 PM
+const MIN_EARLY_HOUR = 8; // filling height reaches back to 8 AM before it extends past 5 PM
+const MAX_FILL_END_HOUR = 21; // filling height never adds rows past 9 PM; only a later event can
 
 /**
  * Compute the minimum hour range needed to show all events.
@@ -137,9 +138,10 @@ export function getMinHourRange(events: ScheduleEvent[]): [number, number] {
  *   (getMinHourRange already pads an hour after the latest event) or when the
  *   Up Next column beside it is taller than the grid would otherwise be.
  * - To match that height it reaches earlier into the morning first, down to
- *   7 AM, so extra rows go to the working day before the evening. Only then
- *   does it extend past 5 PM (to midnight at most), and only after that before
- *   7 AM.
+ *   8 AM, so extra rows go to the working day before the evening. Only then
+ *   does it extend past 5 PM, and never past 9 PM: late-night rows are empty
+ *   noise. Any height still left over is taken up by taller rows instead
+ *   (computeHourHeight), not by more hours.
  *
  * `availableHeight` is the grid area in px; 0 means "no height to match".
  */
@@ -153,10 +155,19 @@ export function computeHourRange(
   let start = Math.max(0, Math.min(minStart, end - 1));
 
   while (end - start < hoursNeeded && start > MIN_EARLY_HOUR) start--;
-  while (end - start < hoursNeeded && end < 24) end++;
-  while (end - start < hoursNeeded && start > 0) start--;
+  while (end - start < hoursNeeded && end < MAX_FILL_END_HOUR) end++;
 
   return [start, end];
+}
+
+/**
+ * Pixel height of one hour row: the standard height, stretched so the grid
+ * still fills `availableHeight` once computeHourRange has stopped adding hours
+ * at 9 PM (CAR-281). Never shorter than the standard height.
+ */
+export function computeHourHeight(start: number, end: number, availableHeight: number): number {
+  const hours = Math.max(1, end - start);
+  return Math.max(HOUR_HEIGHT, Math.max(0, availableHeight) / hours);
 }
 
 function formatHour(hour: number): string {
@@ -550,12 +561,13 @@ export function TodaySchedule({ events, loading, loadFailed = false, onRetry, ca
     [minStart, minEnd, gridAvailable]
   );
 
-  const totalHeight = (endHour - startHour) * HOUR_HEIGHT;
+  const hourHeight = computeHourHeight(startHour, endHour, gridAvailable);
+  const totalHeight = (endHour - startHour) * hourHeight;
 
   // Current time position
   const nowHour = now.getHours() + now.getMinutes() / 60;
   const showNowLine = nowHour >= startHour && nowHour <= endHour;
-  const nowTop = (nowHour - startHour) * HOUR_HEIGHT;
+  const nowTop = (nowHour - startHour) * hourHeight;
 
   // Position events with side-by-side packing for overlaps
   const positionedEvents = useMemo(() => {
@@ -566,8 +578,8 @@ export function TodaySchedule({ events, loading, loadFailed = false, onRetry, ca
       let endFrac = end.getHours() + end.getMinutes() / 60;
       // Clamp midnight-spanning events to end of grid
       if (endFrac <= startFrac) endFrac = 24;
-      const top = (startFrac - startHour) * HOUR_HEIGHT;
-      const height = Math.max((endFrac - startFrac) * HOUR_HEIGHT, MIN_EVENT_HEIGHT);
+      const top = (startFrac - startHour) * hourHeight;
+      const height = Math.max((endFrac - startFrac) * hourHeight, MIN_EVENT_HEIGHT);
       const timeLabel = start.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
       return {
         ...event,
@@ -585,7 +597,7 @@ export function TodaySchedule({ events, loading, loadFailed = false, onRetry, ca
       const slot = packed.get(event.id) ?? { columnIndex: 0, columnCount: 1 };
       return { ...event, columnIndex: slot.columnIndex, columnCount: slot.columnCount };
     });
-  }, [events, startHour]);
+  }, [events, startHour, hourHeight]);
 
   // ── Drag-to-create handlers ──
 
@@ -593,9 +605,9 @@ export function TodaySchedule({ events, loading, loadFailed = false, onRetry, ca
     if (!gridRef.current) return startHour;
     const rect = gridRef.current.getBoundingClientRect();
     const relativeY = y - rect.top;
-    const raw = snapToInterval(startHour + relativeY / HOUR_HEIGHT);
+    const raw = snapToInterval(startHour + relativeY / hourHeight);
     return Math.max(startHour, Math.min(endHour, raw));
-  }, [startHour, endHour]);
+  }, [startHour, endHour, hourHeight]);
 
   const handleGridMouseDown = useCallback((e: React.MouseEvent) => {
     // Only start drag on the grid background, not on events or popovers
@@ -649,11 +661,11 @@ export function TodaySchedule({ events, loading, loadFailed = false, onRetry, ca
     const e = Math.max(dragState.startH, dragState.currentH);
     const finalEnd = e - s < 0.25 ? s + 0.25 : e;
     return {
-      top: (s - startHour) * HOUR_HEIGHT,
-      height: (finalEnd - s) * HOUR_HEIGHT,
+      top: (s - startHour) * hourHeight,
+      height: (finalEnd - s) * hourHeight,
       label: `${formatTime(s)} – ${formatTime(finalEnd)}`,
     };
-  }, [dragState, startHour]);
+  }, [dragState, startHour, hourHeight]);
 
   // The POST chokepoint gets its own guard as well as the popover's (CAR-190):
   // this is the call that creates the Google event, so it is the one place a
@@ -783,7 +795,7 @@ export function TodaySchedule({ events, loading, loadFailed = false, onRetry, ca
           {/* Hour grid lines + labels */}
           {Array.from({ length: endHour - startHour + 1 }, (_, i) => {
             const hour = startHour + i;
-            const top = i * HOUR_HEIGHT;
+            const top = i * hourHeight;
             return (
               <div key={hour} className="absolute left-0 right-0" style={{ top }}>
                 <div className="flex items-start">
@@ -890,8 +902,8 @@ export function TodaySchedule({ events, loading, loadFailed = false, onRetry, ca
               className="absolute"
               style={{
                 // Derived from the live origin, like dragPreview and positionedEvents.
-                top: (newEventDraft.startHour - startHour) * HOUR_HEIGHT,
-                height: (newEventDraft.endHour - newEventDraft.startHour) * HOUR_HEIGHT,
+                top: (newEventDraft.startHour - startHour) * hourHeight,
+                height: (newEventDraft.endHour - newEventDraft.startHour) * hourHeight,
                 left: LABEL_WIDTH + 4,
                 right: 0,
               }}
