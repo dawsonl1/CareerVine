@@ -45,8 +45,12 @@ vi.mock("@/hooks/use-suggestions", () => ({
 }));
 vi.mock("@/components/home/log-conversation-fab", () => ({ LogConversationFab: () => <div /> }));
 vi.mock("@/components/home/unified-action-list", () => ({
-  UnifiedActionList: ({ loading }: { loading: boolean }) => (
-    <div data-testid="unified-action-list" data-loading={String(loading)} />
+  UnifiedActionList: ({ loading, items }: { loading: boolean; items?: Array<{ id: string; lastContactedLabel: string }> }) => (
+    <div data-testid="unified-action-list" data-loading={String(loading)}>
+      {(items ?? []).map((i) => (
+        <span key={i.id} data-testid={`row-${i.id}`}>{i.lastContactedLabel}</span>
+      ))}
+    </div>
   ),
 }));
 vi.mock("@/components/home/today-schedule", () => ({ TodaySchedule: () => <div /> }));
@@ -74,6 +78,27 @@ beforeEach(() => {
   try { localStorage.clear(); } catch { /* jsdom localStorage may be absent */ }
 });
 afterEach(() => cleanup());
+
+describe("Home — action item rows (CAR-281)", () => {
+  it("labels an action item with its contact's last touch on the first load", async () => {
+    // The list used to read last-touch data from a ref synced AFTER render, so
+    // the first build saw an empty lookup and never rebuilt: "Never contacted"
+    // for someone talked to four days ago.
+    q.getHomeCoreData.mockResolvedValue({
+      actionItems: [
+        { id: 51, title: "Send Caroline my resume", due_at: "2099-01-01T00:00:00Z", description: null, source: "manual", contacts: { id: 39, name: "Caroline Carter", photo_url: null } },
+      ],
+      recentlyAdded: [],
+      followUps: [],
+      contactHealth: [{ id: 39, name: "Caroline Carter", days_since_touch: 4 }],
+    });
+
+    render(<Home />);
+    const row = await waitFor(() => screen.getByTestId("row-ai-51"));
+    await waitFor(() => expect(row.textContent).not.toBe("Never contacted"));
+    expect(row.textContent).toMatch(/4/);
+  });
+});
 
 describe("Home — honest load-failure state (F21)", () => {
   it("renders a retryable error state when core data fails to load", async () => {

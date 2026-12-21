@@ -522,7 +522,11 @@ export default function Home() {
         : "No due date";
       const contactName = ai.contacts?.name || "Unknown";
       const contactId = ai.contacts?.id || 0;
-      const daysSince = lastTouchLookupRef.current.get(contactId) ?? null;
+      // The memo, not lastTouchLookupRef: the ref is synced in an effect AFTER
+      // render, so this list was built against an empty lookup on first load and
+      // never rebuilt when contactHealth landed, showing "Never contacted" for
+      // someone just talked to (CAR-281). lastTouchLookup is a dep below.
+      const daysSince = lastTouchLookup.get(contactId) ?? null;
 
       items.push({
         id: `ai-${ai.id}`,
@@ -618,7 +622,7 @@ export default function Home() {
     items.sort(compareUpNext);
 
     return items;
-  }, [actionItems, followUps, newContacts]);
+  }, [actionItems, followUps, newContacts, lastTouchLookup]);
 
   // ── Unified action list callbacks ──
 
