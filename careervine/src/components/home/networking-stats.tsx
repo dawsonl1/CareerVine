@@ -4,7 +4,7 @@ import { StatCounters, type StatCard } from "./stat-counters";
 import { ActivityHeatmap } from "./activity-heatmap";
 import { NetworkDonut } from "./network-donut";
 import { NeglectedContacts } from "./neglected-contacts";
-import { TrendingUp, TrendingDown, Minus, Flame } from "lucide-react";
+import { Flame } from "lucide-react";
 
 interface HeatmapDay {
   date: string;
@@ -140,11 +140,6 @@ export function NetworkingStats({
     },
   ];
   // touchpoints already includes meetings, so don't add meetings again
-  const totalCurrent = stats.completedItems.current + stats.touchpoints.current;
-  const totalPrevious = stats.completedItems.previous + stats.touchpoints.previous;
-  const trendPct = totalPrevious > 0
-    ? Math.round(((totalCurrent - totalPrevious) / totalPrevious) * 100)
-    : totalCurrent > 0 ? 100 : 0;
 
   return (
     <div>
@@ -162,28 +157,8 @@ export function NetworkingStats({
             {/* Heatmap */}
             <div className="min-w-0 shrink-0">
               <ActivityHeatmap data={heatmapData} />
-              {/* Trend line + streak — under heatmap */}
+              {/* Streak — under heatmap */}
               <div className="mt-3 flex items-center justify-between">
-              {(totalCurrent > 0 || totalPrevious > 0) && (
-                <div className="flex items-center gap-2.5 text-lg text-muted-foreground">
-                  {trendPct > 0 ? (
-                    <TrendingUp className="h-4 w-4 text-primary" />
-                  ) : trendPct < 0 ? (
-                    <TrendingDown className="h-4 w-4 text-destructive" />
-                  ) : (
-                    <Minus className="h-4 w-4" />
-                  )}
-                  <span>
-                    vs prior 7 days:{" "}
-                    <span className={trendPct > 0 ? "text-primary" : trendPct < 0 ? "text-destructive" : ""}>
-                      {trendPct > 0 ? "+" : ""}
-                      {trendPct}% {trendPct > 0 ? "more" : trendPct < 0 ? "less" : ""} active
-                    </span>
-                  </span>
-                </div>
-              )}
-
-              {/* Streak */}
               {streak > 0 && (
                 <div className="flex items-center gap-1.5 text-base text-muted-foreground">
                   <Flame className="h-4 w-4 text-tertiary" />
