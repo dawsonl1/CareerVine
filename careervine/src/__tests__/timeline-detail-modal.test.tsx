@@ -47,6 +47,9 @@ vi.mock("@/lib/data/meetings", () =>
     getContactsByEmail: vi.fn(),
     updateSpeakerContact: vi.fn(),
     deleteTranscriptSegments: vi.fn(),
+    insertLoggedMeeting: vi.fn(),
+    getOwnedMeetingTranscript: vi.fn(),
+    updateMeetingTranscript: vi.fn(),
   }),
 );
 vi.mock("@/lib/data/action-items", () =>

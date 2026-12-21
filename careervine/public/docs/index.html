@@ -832,7 +832,7 @@
       <!-- ===== JOB 07 ===== -->
       <section class="job" id="assistant">
         <div class="sec-head">
-          <p class="sec-tax">Job 07 <span class="count">27 tools for Claude, ChatGPT, Cursor and more</span></p>
+          <p class="sec-tax">Job 07 <span class="count">42 tools for Claude, ChatGPT, Cursor and more</span></p>
           <h2>Hand your whole network to an AI assistant<a class="anchor" href="#assistant" aria-label="Link to this section">#</a></h2>
           <p class="intro">Connect CareerVine to Claude, the Claude Code CLI, ChatGPT, Codex, or Cursor over a secure server. Your assistant can research a contact, draft and send grounded Gmail, work the outreach queue, and manage meetings, all under the exact same guardrails as the app. By design it never generates on its own: your assistant is the writer, so there are no AI tools, and there are no delete tools anywhere.</p>
         </div>
@@ -845,7 +845,11 @@
             <article class="feat mono"><h4>add_contact</h4><p>Create a contact with emails, phones, company, title, school, and location, find-or-creating entities to avoid duplicates.</p></article>
             <article class="feat mono"><h4>add_contact_note</h4><p>Append a timestamped note straight from conversation.</p></article>
             <article class="feat mono"><h4>tag_contact</h4><p>Apply one or more tags, creating any that are missing.</p></article>
+            <article class="feat mono"><h4>untag_contact</h4><p>Remove tags from a contact while keeping them available for everyone else.</p></article>
             <article class="feat mono"><h4>set_network_status</h4><p>Manually move a contact between active, prospect, and bench tiers.</p></article>
+            <article class="feat mono"><h4>update_contact</h4><p>Edit a contact's own fields: industry, LinkedIn, headline, how you met, cadence, preferred contact method and intro goal.</p></article>
+            <article class="feat mono"><h4>add_contact_email</h4><p>Add an email address; the first becomes primary, and marking a new one primary demotes the old one.</p></article>
+            <article class="feat mono"><h4>add_contact_phone</h4><p>Add a phone number to a contact.</p></article>
           </div>
         </div>
 
@@ -873,6 +877,11 @@
             <article class="feat mono"><h4>get_company</h4><p>The full company picture: roster, offices, target status, and the recruiting-intel log.</p></article>
             <article class="feat mono"><h4>add_company_intel</h4><p>Append a timestamped recruiting note, auto-promoting the company to a target.</p></article>
             <article class="feat mono"><h4>set_stage_override</h4><p>Manually set a contact's outreach stage for off-platform activity like a LinkedIn DM.</p></article>
+            <article class="feat mono"><h4>get_company_pipeline</h4><p>The full recruiting board for a company: scopes, cycles and stages, intel notes, applications and interview rounds.</p></article>
+            <article class="feat mono"><h4>set_company_stage</h4><p>Move a company to a recruiting stage, backwards included, making it a target if it is not one yet.</p></article>
+            <article class="feat mono"><h4>update_company_target</h4><p>Set a target's application deadline, priority, program or window note; a near deadline moves it up your queue.</p></article>
+            <article class="feat mono"><h4>log_application</h4><p>Record an application you submitted on the company's pipeline cycle.</p></article>
+            <article class="feat mono"><h4>log_interview_round</h4><p>Record an interview round: when it was, who ran it, and how it went.</p></article>
           </div>
         </div>
 
@@ -880,11 +889,14 @@
           <div class="grp-head"><svg class="leaf-mark" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20 4C10 4 4 10 4 20c8 .5 16-4 16-16Z"/></svg><h3>Relationship upkeep</h3><a class="anchor" href="#g-assistant-upkeep" aria-label="Link">#</a></div>
           <div class="grid">
             <article class="feat mono"><h4>log_interaction</h4><p>Record a touchpoint that graduates prospects and resets the follow-up clock.</p></article>
+            <article class="feat mono"><h4>log_meeting</h4><p>Log a conversation that already happened to the Activity page, with notes and its full transcript.</p></article>
+            <article class="feat mono"><h4>save_meeting_transcript</h4><p>Attach or replace the full transcript on a meeting that is already logged.</p></article>
             <article class="feat mono"><h4>update_interaction</h4><p>Fix a touchpoint that was already logged: its type, date, summary, or the contact it belongs to. Can also drop one from your calculations without deleting it, and put it back.</p></article>
             <article class="feat mono"><h4>create_action_item</h4><p>Create a to-do or a "waiting-on" item linked to one or more contacts.</p></article>
             <article class="feat mono"><h4>list_action_items</h4><p>Open items filtered by due window, direction, or contact, with age for waiting-on items.</p></article>
             <article class="feat mono"><h4>update_action_item</h4><p>Complete, snooze, reschedule, or edit an item.</p></article>
             <article class="feat mono"><h4>list_due_followups</h4><p>The "who should I reach out to today" list, most-overdue first.</p></article>
+            <article class="feat mono"><h4>defer_follow_up</h4><p>Snooze a contact's follow-up to a date, or stop suggesting a first outreach to them.</p></article>
             <article class="feat mono"><h4>get_network_health</h4><p>The "how am I doing" dashboard: streak, on-track ratio, your network in reach-out priority order, per-tier counts, 30-day activity.</p></article>
           </div>
         </div>
@@ -899,7 +911,7 @@
 
         <div class="note">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
-          <p><b>Locked down like the rest of the app.</b> The hosted server is an OAuth 2.0 protected resource verifying Supabase-issued tokens and rate-limited to 100 calls per hour per user. A consent screen names the requesting client and states plainly that, while connected, it acts with your full account access (no per-feature permissions). The same 27 tools also run locally over stdio for development, and there are no delete tools anywhere.</p>
+          <p><b>Locked down like the rest of the app.</b> The hosted server is an OAuth 2.0 protected resource verifying Supabase-issued tokens and rate-limited to 100 calls per hour per user. A consent screen names the requesting client and states plainly that, while connected, it acts with your full account access (no per-feature permissions). The same 42 tools also run locally over stdio for development, and there are no delete tools anywhere.</p>
         </div>
       </section>
 

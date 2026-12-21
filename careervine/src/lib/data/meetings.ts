@@ -296,6 +296,78 @@ export async function addContactsToMeeting(meetingId: number, contactIds: number
   await activateContacts(contactIds);
 }
 
+// ── Logged meetings with transcripts (CAR-281, used by MCP) ──
+
+/**
+ * Insert a meeting that already happened, owned by `userId`, and link its
+ * contacts. The caller has already asserted it owns every contact id. Unlike
+ * addContactsToMeeting this does NOT activate contacts: the MCP caller runs its
+ * own activation so it can report which ones graduated.
+ */
+export async function insertLoggedMeeting(
+  userId: string,
+  input: {
+    contactIds: number[];
+    meetingType: string;
+    typeDetail: string | null;
+    meetingDate: string;
+    title: string | null;
+    notes: string | null;
+    transcript: string | null;
+  },
+): Promise<number> {
+  const { data, error } = await db()
+    .from("meetings")
+    .insert({
+      user_id: userId,
+      meeting_date: input.meetingDate,
+      meeting_type: input.meetingType,
+      meeting_type_detail: input.typeDetail,
+      title: input.title,
+      notes: input.notes,
+      transcript: input.transcript,
+    })
+    .select("id")
+    .single();
+  if (error) throw error;
+  const meetingId = data.id;
+  const { error: linkError } = await db()
+    .from("meeting_contacts")
+    .insert(input.contactIds.map((contact_id) => ({ meeting_id: meetingId, contact_id })));
+  if (linkError) throw linkError;
+  return meetingId;
+}
+
+/** One of `userId`'s meetings, or null. */
+export async function getOwnedMeetingTranscript(userId: string, meetingId: number) {
+  return must(
+    await db()
+      .from("meetings")
+      // exclusion-exempt: an ownership read before a correction, not a derived
+      // value; a struck meeting can still have its record fixed.
+      .select("id, title, meeting_date, transcript")
+      .eq("id", meetingId)
+      .eq("user_id", userId)
+      .maybeSingle(),
+  );
+}
+
+/**
+ * Write a meeting's full transcript (and optionally its notes). Plain text:
+ * the speaker-segment fields (transcript_parsed, transcript_source) belong to
+ * the app's segment parser and are left alone.
+ */
+export async function updateMeetingTranscript(
+  userId: string,
+  meetingId: number,
+  patch: { transcript: string; notes?: string | null },
+): Promise<void> {
+  // cas-checked: filters are the primary key and owner, never written columns,
+  // so this is a plain owned update rather than a compare-and-set.
+  const { error } = await db().from("meetings").update(patch).eq("id", meetingId).eq("user_id", userId);
+  if (error) throw error;
+}
+
 // ── Transcript Segments ──
 
 /**

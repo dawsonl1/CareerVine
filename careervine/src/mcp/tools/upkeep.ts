@@ -13,7 +13,11 @@ import {
   updateActionItem,
   listDueFollowUps,
   getNetworkHealth,
+  logMeeting,
+  saveMeetingTranscript,
+  getUserTimeZone,
 } from "../lib/db";
+import { zonedDateParts, zonedTimeOfDay } from "@/lib/timezone";
 import { handler, contactRefShape } from "../lib/tool-utils";
 import { dueDateKey } from "@/lib/due-date";
 import {
@@ -22,6 +26,20 @@ import {
   conversationTypeLabel,
   normalizeConversationTypeDetail,
 } from "@/lib/constants";
+
+/** Full transcripts can be long; cap well above a two-hour call's text. */
+const TRANSCRIPT_MAX_LENGTH = 500_000;
+
+/**
+ * meetings.meeting_date holds the wall clock the user would have typed
+ * ("YYYY-MM-DDTHH:MM", stored as if UTC), so an instant converts to the
+ * user's own timezone before it is written.
+ */
+export function toMeetingWallClock(instant: Date, timeZone: string): string {
+  const { year, month, day } = zonedDateParts(instant, timeZone);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${year}-${pad(month)}-${pad(day)}T${zonedTimeOfDay(instant, timeZone)}`;
+}
 
 /** UI wording ("todo" / "waiting_on") ↔ DB values ("my_task" / "waiting_on"). */
 const directionToDb = { todo: "my_task", waiting_on: "waiting_on" } as const;
@@ -186,6 +204,75 @@ export function registerUpkeepTools(server: McpServer): void {
         };
       },
     ),
+  );
+
+  server.registerTool(
+    "log_meeting",
+    {
+      title: "Log meeting",
+      description:
+        "Record a conversation that already happened (a call, coffee chat, video meeting, career fair talk) as a meeting on the contact's timeline and the Activity page, with notes and, optionally, the FULL transcript. Use this instead of log_interaction whenever you have a transcript or want the conversation on the Activity page. Linking the contact is a real relationship touch, so it graduates prospects into the active network and resets their follow-up clock. Use 'coffee' for any one-on-one conversation including phone and video calls. To add a transcript to a meeting that is already logged, use save_meeting_transcript with the meeting id from get_contact_dossier.",
+      inputSchema: {
+        ...contactRefShape,
+        type: z.enum(CONVERSATION_TYPE_VALUES),
+        detail: z
+          .string()
+          .max(CONVERSATION_TYPE_DETAIL_MAX_LENGTH)
+          .optional()
+          .describe("Free text describing the conversation. Only used when type is 'other'; ignored otherwise."),
+        date: z.string().optional().describe("When it happened, ISO 8601 with a timezone offset; defaults to now"),
+        title: z.string().max(200).optional().describe("Short title, e.g. 'Call with Sam'"),
+        notes: z.string().optional().describe("Summary of what was discussed"),
+        transcript: z
+          .string()
+          .max(TRANSCRIPT_MAX_LENGTH)
+          .optional()
+          .describe("The full verbatim transcript, stored as-is alongside the notes"),
+      },
+      annotations: { readOnlyHint: false },
+    },
+    handler(async ({ contact_id, name, type, detail, date, title, notes, transcript }) => {
+      const contact = await resolveContact({ contact_id, name });
+      const when = date ? new Date(date) : new Date();
+      if (Number.isNaN(when.getTime())) throw new Error(`Invalid date: ${date}`);
+      const typeDetail = normalizeConversationTypeDetail(type, detail);
+      const meetingDate = toMeetingWallClock(when, await getUserTimeZone());
+      const result = await logMeeting({
+        contactIds: [contact.id],
+        meetingType: type,
+        typeDetail,
+        meetingDate,
+        title: title?.trim() || null,
+        notes: notes?.trim() || null,
+        transcript: transcript?.trim() || null,
+      });
+      return {
+        summary: `Logged ${conversationTypeLabel(type, typeDetail)} with ${contact.name} on ${meetingDate.replace("T", " ")}${transcript?.trim() ? " with its transcript" : ""}${result.activated.length ? ". Graduated into the active network" : ""}`,
+        meeting_id: result.meetingId,
+      };
+    }),
+  );
+
+  server.registerTool(
+    "save_meeting_transcript",
+    {
+      title: "Save meeting transcript",
+      description:
+        "Save the full transcript of a meeting that is already logged, replacing any transcript it had. Optionally update its notes (summary) at the same time. Get the meeting id from get_contact_dossier (meetings) or from log_meeting.",
+      inputSchema: {
+        meeting_id: z.number().int().positive(),
+        transcript: z.string().min(1).max(TRANSCRIPT_MAX_LENGTH).describe("The full verbatim transcript"),
+        notes: z.string().nullable().optional().describe("New summary, or null to clear it; omit to leave the notes alone"),
+      },
+      annotations: { readOnlyHint: false },
+    },
+    handler(async ({ meeting_id, transcript, notes }) => {
+      const { replaced } = await saveMeetingTranscript(meeting_id, transcript.trim(), notes === undefined ? undefined : notes?.trim() || null);
+      return {
+        summary: `${replaced ? "Replaced" : "Saved"} the transcript on meeting ${meeting_id}${notes !== undefined ? " and updated its notes" : ""}`,
+        meeting_id,
+      };
+    }),
   );
 
   server.registerTool(

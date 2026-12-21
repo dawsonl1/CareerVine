@@ -16,6 +16,7 @@ import { createSupabaseServiceClient } from "@/lib/supabase/service-client";
 import type { TablesInsert, TablesUpdate } from "@/lib/database.types";
 import { ensureCompanyTargets, setCompanyQueriesClient } from "@/lib/company-queries";
 import { setDataClient, type QueryClient } from "@/lib/data/client";
+import { insertLoggedMeeting, getOwnedMeetingTranscript, updateMeetingTranscript } from "@/lib/data/meetings";
 import { getUserSchool } from "@/lib/data/users";
 import { chunked, escapeIlike, paginateAll } from "@/lib/data/postgrest";
 import {
@@ -695,6 +696,48 @@ export async function logInteraction(
   // prospects/bench into the active network (plan 24 tier policy).
   const activated = await activateContactIfDormant(contactId);
   return { interactionId: (data as { id: number }).id, activated };
+}
+
+/**
+ * Record a conversation that already happened as a CareerVine meeting (the
+ * app's "Log conversation"), with its notes and, optionally, its full
+ * transcript (CAR-281). Linking a contact is a real touch, so it graduates
+ * prospects/bench into the active network, exactly like the app.
+ *
+ * `meetingDate` is the wall-clock "YYYY-MM-DDTHH:MM" meetings.meeting_date
+ * stores (the caller converts from an instant in the user's timezone).
+ */
+export async function logMeeting(input: {
+  contactIds: number[];
+  meetingType: string;
+  typeDetail: string | null;
+  meetingDate: string;
+  title: string | null;
+  notes: string | null;
+  transcript: string | null;
+}): Promise<{ meetingId: number; activated: number[] }> {
+  const contactIds = [...new Set(input.contactIds)];
+  if (contactIds.length === 0) throw new Error("A meeting needs at least one contact");
+  for (const id of contactIds) await assertContactOwned(id);
+  const meetingId = await insertLoggedMeeting(uid(), { ...input, contactIds });
+  const activated: number[] = [];
+  for (const id of contactIds) if (await activateContactIfDormant(id)) activated.push(id);
+  return { meetingId, activated };
+}
+
+/**
+ * Save (or replace) a meeting's full transcript, and optionally its notes
+ * (CAR-281). Throws when the meeting is not this user's.
+ */
+export async function saveMeetingTranscript(
+  meetingId: number,
+  transcript: string,
+  notes?: string | null,
+): Promise<{ replaced: boolean }> {
+  const before = await getOwnedMeetingTranscript(uid(), meetingId);
+  if (!before) throw new Error(`No meeting with id ${meetingId}`);
+  await updateMeetingTranscript(uid(), meetingId, notes === undefined ? { transcript } : { transcript, notes });
+  return { replaced: Boolean(before.transcript) };
 }
 
 /** The stored interaction, as an edit reads it before deciding what to write. */

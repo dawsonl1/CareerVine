@@ -326,6 +326,34 @@ const DB_TABLE: Record<string, Entry> = {
     drive: () => db.setStageOverride(5, "warm"),
     route: (q) => (q.table === "contacts" && q.resolution === "maybeSingle" ? CONTACT_CORE : undefined),
   },
+  // CAR-281: a logged meeting with its transcript. Contacts are asserted owned
+  // first; the meeting insert carries user_id and the links hang off it.
+  logMeeting: {
+    kind: "ownership",
+    drive: () =>
+      db.logMeeting({
+        contactIds: [5],
+        meetingType: "coffee",
+        typeDetail: null,
+        meetingDate: "2026-07-01T10:00",
+        title: "Call with Jane",
+        notes: "caught up",
+        transcript: "Jane: hi",
+      }),
+    route: (q) => {
+      if (q.table === "contacts" && q.resolution === "maybeSingle") return CONTACT_CORE;
+      if (q.table === "meetings" && q.resolution === "single") return { id: 77 };
+      return undefined;
+    },
+  },
+  saveMeetingTranscript: {
+    kind: "scoped",
+    drive: () => db.saveMeetingTranscript(77, "Jane: hi", "caught up"),
+    route: (q) =>
+      q.table === "meetings" && q.resolution === "maybeSingle"
+        ? { id: 77, title: "Call with Jane", meeting_date: "2026-07-01T10:00", transcript: null }
+        : undefined,
+  },
   logInteraction: {
     kind: "ownership",
     drive: () => db.logInteraction(5, "coffee", null, "2026-07-01", "caught up"),
@@ -717,6 +745,10 @@ const DATA_TABLES: Record<string, Record<string, Entry>> = {
     getContactsByEmail: { kind: "web-only" },
     updateSpeakerContact: { kind: "web-only" },
     deleteTranscriptSegments: { kind: "web-only" },
+    // CAR-281: MCP's log_meeting / save_meeting_transcript.
+    insertLoggedMeeting: { kind: "mcp-covered", coveredBy: "logMeeting", touches: "meetings" },
+    getOwnedMeetingTranscript: { kind: "mcp-covered", coveredBy: "saveMeetingTranscript", touches: "meetings" },
+    updateMeetingTranscript: { kind: "mcp-covered", coveredBy: "saveMeetingTranscript", touches: "meetings" },
   },
   "@/lib/data/action-items": {
     createActionItem: { kind: "mcp-covered", coveredBy: "createActionItem", touches: "follow_up_action_items" },
