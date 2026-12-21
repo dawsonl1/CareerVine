@@ -49,7 +49,7 @@ export default function Navigation() {
         {/* Top bar */}
         <div className="flex items-center h-[72px]">
           {/* Brand */}
-          <Link href="/" className="flex flex-1 items-center gap-2.5 group">
+          <Link href="/" className="flex shrink-0 items-center gap-2.5 group">
             <Sprout className="h-8 w-8 text-primary" />
             <span className="text-[26px] font-medium tracking-tight text-foreground">
               CareerVine
@@ -57,7 +57,7 @@ export default function Navigation() {
           </Link>
 
           {/* Desktop nav tabs — single-row layout only when the full labeled pills fit */}
-          <div className="hidden min-[1200px]:flex items-center gap-1 2xl:gap-1.5 shrink-0">
+          <div className="hidden min-[1200px]:flex items-center gap-1 2xl:gap-1.5 shrink-0 ml-10">
             {navItems.map((item) => {
               const Icon = item.icon;
               const active = item.href === "/" ? pathname === "/" : pathname.startsWith(item.href);
