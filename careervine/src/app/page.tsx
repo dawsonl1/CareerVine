@@ -71,6 +71,8 @@ type FollowUpContact = {
   never_contacted: boolean;
   no_cadence: boolean;
   emails: string[];
+  due_soon?: boolean;
+  days_until_due?: number;
 };
 
 function formatLastContacted(daysSince: number | null): string {
@@ -588,7 +590,9 @@ export default function Home() {
         : null;
 
       let primaryText: string;
-      if (f.no_cadence) {
+      if (f.due_soon && f.days_until_due !== undefined) {
+        primaryText = `Due in ${f.days_until_due} day${f.days_until_due === 1 ? "" : "s"}`;
+      } else if (f.no_cadence) {
         primaryText = f.never_contacted ? "No cadence set · Never contacted" : "No cadence set";
       } else if (f.never_contacted) {
         primaryText = f.days_overdue > 0
@@ -607,9 +611,15 @@ export default function Home() {
         primaryText,
         secondaryText: "",
         lastContactedLabel: f.never_contacted ? "Never contacted" : formatLastContacted(daysSince),
-        priority: 60 + Math.min(f.days_overdue, 30),
+        // Due reach-outs rank 60-90 by how overdue they are. Coming-due ones
+        // (CAR-281) sit just below every due one, soonest first, so they land
+        // at the bottom of the Reach Out tab.
+        priority: f.due_soon
+          ? 59 - Math.min(f.days_until_due ?? 0, 30) * 0.1
+          : 60 + Math.min(f.days_overdue, 30),
         daysOverdue: f.days_overdue,
         hasEmail: f.emails.length > 0,
+        dueSoon: f.due_soon === true,
       });
     }
 

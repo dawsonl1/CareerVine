@@ -128,6 +128,8 @@ export interface UnifiedActionItem {
   daysSinceContact?: number | null;
   suggestion?: Suggestion;
   hasEmail?: boolean;
+  /** A reach-out that is coming due rather than due (CAR-281): yellow "Schedule reach out" badge. */
+  dueSoon?: boolean;
 }
 
 type FilterType = "all" | "action_item" | "reach_out" | "suggestion" | "recently_added";
@@ -239,6 +241,9 @@ const typeLabels: Record<ActionItemType, { badgeBg: string; badgeText: string; l
   recently_added: { badgeBg: "bg-[#e8e0ff]", badgeText: "text-[#3b1f7a]", label: "RECENTLY ADDED" },
   onboarding: { badgeBg: "bg-[#d8e8da]", badgeText: "text-[#1e3a21]", label: "GET STARTED" },
 };
+
+/** A coming-due reach-out: same row and actions as REACH OUT, yellow instead of red. */
+const dueSoonLabel = { badgeBg: "bg-[#fef9c3]", badgeText: "text-[#854d0e]", label: "SCHEDULE REACH OUT" };
 
 // ── Getting-started checklist shown while the action list is empty ──
 
@@ -640,7 +645,7 @@ function ActionListItem({
   notePopoverItemId: string | null;
   setNotePopoverItemId: (id: string | null) => void;
 }) {
-  const labels = typeLabels[item.type];
+  const labels = item.dueSoon ? dueSoonLabel : typeLabels[item.type];
   const showSnoozeMenu = snoozeState?.itemId === item.id && snoozeState.showMenu;
 
   return (

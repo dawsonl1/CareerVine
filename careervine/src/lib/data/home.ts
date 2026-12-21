@@ -33,7 +33,7 @@ import {
   type PrefetchedContacts,
 } from "./follow-ups";
 import { getRecentCutoff, startOfDay } from "@/lib/rules/clock";
-import { deriveDueFollowUps } from "@/lib/rules/due-follow-ups";
+import { deriveDueFollowUps, deriveDueSoonFollowUps } from "@/lib/rules/due-follow-ups";
 import { deriveNetworkingStreak } from "@/lib/rules/streak";
 import { dateKeyOf, daysBetweenDateKeys, toDateKey } from "@/lib/calendar-day";
 
@@ -134,7 +134,12 @@ export async function getHomeCoreData(userId: string) {
   // ── Derive followUps (reach out contacts) ──
   // Shared rule (CAR-155): the same policy backs the standalone
   // getDueFollowUps fetch and the MCP list_due_followups tool.
-  const followUps = deriveDueFollowUps(allContacts, lastTouchMap, now);
+  // Coming-due contacts ride at the end of the same list (CAR-281) so Up Next's
+  // Done / Snooze / Email handlers, which read followUps, work on them as-is.
+  const followUps = [
+    ...deriveDueFollowUps(allContacts, lastTouchMap, now),
+    ...deriveDueSoonFollowUps(allContacts, lastTouchMap, now),
+  ];
 
   // Filter snoozed contacts for recentlyAdded (but not contactHealth)
   const isSnoozed = (c: { reach_out_snoozed_until: string | null }) =>

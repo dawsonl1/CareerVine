@@ -42,6 +42,10 @@ export interface DueFollowUpEntry {
   never_contacted: boolean;
   no_cadence: boolean;
   emails: string[];
+  /** Not due yet but inside the donut's "due soon" band (CAR-281). Only deriveDueSoonFollowUps sets it. */
+  due_soon?: boolean;
+  /** Calendar days until the check-in falls due; set alongside due_soon. */
+  days_until_due?: number;
 }
 
 /**
@@ -119,4 +123,52 @@ export function deriveDueFollowUps(
       if (!a.no_cadence && b.no_cadence) return -1;
       return b.days_overdue - a.days_overdue;
     });
+}
+
+/**
+ * Derive the contacts that are coming due (CAR-281): touched before, on a
+ * cadence, not yet due, but past 85% of the cadence. That is the same band the
+ * health donut calls "due soon" (summarizeNetworkHealth in
+ * src/lib/data/follow-ups.ts), so Up Next and the donut agree on who is yellow.
+ *
+ * Kept apart from deriveDueFollowUps on purpose: that rule is the due/overdue
+ * policy the MCP list_due_followups tool reports, and a contact that is merely
+ * coming due is not "due". The dashboard appends these after the due ones.
+ *
+ * Snoozed contacts are left out, exactly as in deriveDueFollowUps, so snoozing
+ * one of these rows from Up Next removes it. Sorted soonest-due first.
+ */
+export function deriveDueSoonFollowUps(
+  contacts: DueFollowUpSourceRow[],
+  lastTouchMap: Map<number, string>,
+  nowIso: string,
+): DueFollowUpEntry[] {
+  const now = new Date(nowIso);
+  const todayKey = dateKeyOf(now);
+
+  return contacts
+    .filter(isActiveContact)
+    .map((c) => {
+      if (c.reach_out_snoozed_until && new Date(c.reach_out_snoozed_until) > now) return null;
+      const lastTouch = lastTouchMap.get(c.id);
+      const freqDays = c.follow_up_frequency_days;
+      if (!lastTouch || !freqDays || freqDays <= 0) return null;
+
+      const anchorKey = dateKeyOf(new Date(lastTouch));
+      const daysSince = daysBetweenDateKeys(anchorKey, todayKey);
+      const daysUntilDue = daysBetweenDateKeys(todayKey, shiftDateKey(anchorKey, freqDays));
+      // Due today or overdue belongs to deriveDueFollowUps; healthy is not shown.
+      if (daysUntilDue <= 0 || daysSince / freqDays <= 0.85) return null;
+
+      return {
+        id: c.id, name: c.name, industry: c.industry, photo_url: c.photo_url,
+        follow_up_frequency_days: freqDays, last_touch: lastTouch,
+        days_overdue: 0, never_contacted: false, no_cadence: false,
+        emails: (c.contact_emails || []).map((e) => e.email).filter((e): e is string => e !== null),
+        due_soon: true,
+        days_until_due: daysUntilDue,
+      };
+    })
+    .filter((c): c is NonNullable<typeof c> => c !== null)
+    .sort((a, b) => a.days_until_due - b.days_until_due || a.name.localeCompare(b.name));
 }
