@@ -109,9 +109,12 @@ describe("isValidIanaTimeZone", () => {
     // Stable, long-settled aliases: exact canonical target asserted.
     expect(coerceTimeZone("US/Mountain")).toBe("America/Denver");
     expect(coerceTimeZone("america/denver")).toBe("America/Denver");
-    // EST5EDT is a POSIX-style id, but it is a link to a REAL DST-observing
-    // zone rather than a frozen offset, so it is legitimately accepted.
-    expect(coerceTimeZone("EST5EDT")).toBe("America/New_York");
+    // EST5EDT is a POSIX-style id. Older ICU resolves it as a link to the REAL
+    // DST-observing America/New_York and so accepts it; newer ICU data keeps it
+    // as its own non-primary id, which canonicalTimeZone then rejects. Both are
+    // safe (no browser reports it), so pin the invariant rather than one ICU
+    // release: accepted means New York, never some other spelling.
+    expect([null, "America/New_York"]).toContain(coerceTimeZone("EST5EDT"));
 
     // These flip canonical target between ICU releases (Kolkata/Calcutta,
     // Kyiv/Kiev), so pin the property rather than the string.

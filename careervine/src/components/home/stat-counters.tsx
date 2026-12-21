@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { createPortal } from "react-dom";
-import { TrendingUp, TrendingDown, Minus } from "lucide-react";
+import { TrendingUp, TrendingDown } from "lucide-react";
 import { useCursorTooltip } from "@/components/ui/cursor-tooltip";
 
 export interface StatCard {
@@ -21,7 +21,8 @@ function TrendArrow({ current, previous }: { current: number; previous: number }
   const diff = current - previous;
   if (diff > 0) return <TrendingUp className="h-6 w-6 text-primary" />;
   if (diff < 0) return <TrendingDown className="h-6 w-6 text-destructive" />;
-  return <Minus className="h-6 w-6 text-muted-foreground" />;
+  // A flat week shows no mark at all: a dash read as a glyph with no meaning.
+  return null;
 }
 
 export function StatCounters({ stats }: StatCountersProps) {
