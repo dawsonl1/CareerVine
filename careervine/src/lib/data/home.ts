@@ -352,6 +352,9 @@ export async function getHomeStats(userId: string) {
 
   const currentStr = sevenDaysAgo.toISOString();
   const previousStr = fourteenDaysAgo.toISOString();
+  // The current window ends NOW (CAR-281). Without an upper bound, a scheduled
+  // call or a future-dated entry counted as "in the last 7 days".
+  const nowStr = now.toISOString();
 
   // error-tolerated: stat tiles render a failed count as 0 rather than
   // failing the whole dashboard.
@@ -368,7 +371,7 @@ export async function getHomeStats(userId: string) {
     { count: emailsSentCurrent },
     { count: emailsSentPrevious },
   ] = await Promise.all([
-    db().from("meetings").select("*", { count: "exact", head: true }).eq("user_id", userId).eq("is_excluded", false).gte("meeting_date", currentStr.split("T")[0]),
+    db().from("meetings").select("*", { count: "exact", head: true }).eq("user_id", userId).eq("is_excluded", false).gte("meeting_date", currentStr.split("T")[0]).lte("meeting_date", nowStr),
     db().from("meetings").select("*", { count: "exact", head: true }).eq("user_id", userId).eq("is_excluded", false).gte("meeting_date", previousStr.split("T")[0]).lt("meeting_date", currentStr.split("T")[0]),
     db().from("follow_up_action_items").select("*", { count: "exact", head: true }).eq("user_id", userId).eq("is_excluded", false).eq("is_completed", false),
     db().from("follow_up_action_items").select("*", { count: "exact", head: true }).eq("user_id", userId).eq("is_excluded", false).eq("is_completed", true).gte("completed_at", currentStr),
@@ -376,9 +379,9 @@ export async function getHomeStats(userId: string) {
     // "Contacts added" counts the real network only; imported prospects/bench are not contacts the user added (matches the active-only Recently Added list)
     db().from("contacts").select("*", { count: "exact", head: true }).eq("user_id", userId).eq("network_status", "active").gte("created_at", currentStr),
     db().from("contacts").select("*", { count: "exact", head: true }).eq("user_id", userId).eq("network_status", "active").gte("created_at", previousStr).lt("created_at", currentStr),
-    db().from("interactions").select("*, contacts!inner()", { count: "exact", head: true }).eq("contacts.user_id", userId).eq("is_excluded", false).gte("interaction_date", currentStr.split("T")[0]),
+    db().from("interactions").select("*, contacts!inner()", { count: "exact", head: true }).eq("contacts.user_id", userId).eq("is_excluded", false).gte("interaction_date", currentStr.split("T")[0]).lte("interaction_date", nowStr),
     db().from("interactions").select("*, contacts!inner()", { count: "exact", head: true }).eq("contacts.user_id", userId).eq("is_excluded", false).gte("interaction_date", previousStr.split("T")[0]).lt("interaction_date", currentStr.split("T")[0]),
-    db().from("email_messages").select("*", { count: "exact", head: true }).eq("user_id", userId).eq("is_excluded", false).eq("direction", "outbound").gte("date", currentStr.split("T")[0]),
+    db().from("email_messages").select("*", { count: "exact", head: true }).eq("user_id", userId).eq("is_excluded", false).eq("direction", "outbound").gte("date", currentStr.split("T")[0]).lte("date", nowStr),
     db().from("email_messages").select("*", { count: "exact", head: true }).eq("user_id", userId).eq("is_excluded", false).eq("direction", "outbound").gte("date", previousStr.split("T")[0]).lt("date", currentStr.split("T")[0]),
   ]);
 
