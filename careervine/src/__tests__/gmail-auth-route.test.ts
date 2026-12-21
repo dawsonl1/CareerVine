@@ -98,6 +98,22 @@ describe("GET /api/gmail/auth — modify-scope decision (CAR-102 N3)", () => {
     expect(lastIncludeModify()).toBe(false);
   });
 
+  // CAR-281 (temporary demo support): the demo address lands on Premium on
+  // its very first connect.
+  it("demo account (no connection row yet) -> requests gmail.modify on first connect", async () => {
+    authedUser = { id: "u-demo", email: "dawsonlucaspitcher@gmail.com" };
+    state.conn = null;
+    await call();
+    expect(lastIncludeModify()).toBe(true);
+  });
+
+  it("any other new account -> still NO modify on first connect", async () => {
+    authedUser = { id: "u-2", email: "pitcherdawson12@gmail.com" };
+    state.conn = null;
+    await call();
+    expect(lastIncludeModify()).toBe(false);
+  });
+
   it("connected without the modify scope -> NO modify on a normal reconnect", async () => {
     state.conn = { modify_scope_granted: false, premium_enabled: true };
     await call();

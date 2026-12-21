@@ -5,6 +5,7 @@ import { withApiHandler } from "@/lib/api-handler";
 import { gmailAuthQuerySchema } from "@/lib/api-schemas";
 import { createSupabaseServiceClient } from "@/lib/supabase/service-client";
 import { shouldRequestGmailModifyScope } from "@/lib/gmail-modify-scope";
+import { isDemoAccountEmail } from "@/lib/demo-accounts";
 
 /**
  * GET /api/gmail/auth
@@ -48,7 +49,10 @@ export const GET = withApiHandler({
       );
     }
 
-    const upgradeRequested = query.upgrade === "1" || query.upgrade === "true";
+    // Demo accounts (lib/demo-accounts.ts, CAR-281, temporary) ask for
+    // gmail.modify on their very first connect so they land on Premium.
+    const upgradeRequested =
+      query.upgrade === "1" || query.upgrade === "true" || isDemoAccountEmail(user.email);
     // A new user (no row yet) resolves to false -> sensitive-only consent.
     const includeModify = shouldRequestGmailModifyScope({
       modifyScopeGranted: conn?.modify_scope_granted ?? false,

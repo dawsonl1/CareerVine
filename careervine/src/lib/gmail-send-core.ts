@@ -16,6 +16,8 @@ import { gmail as gmailClientFactory } from "@googleapis/gmail";
 import { createSupabaseServiceClient } from "@/lib/supabase/service-client";
 import { getOAuth2Client, refreshTokenIfNeeded, decryptOAuthToken } from "@/lib/oauth-helpers";
 import { must } from "@/lib/data/client";
+import { isDemoAccountEmail, DEMO_GMAIL_ID_PREFIX } from "@/lib/demo-accounts";
+import crypto from "crypto";
 
 /** Load tokens from DB, refresh if expired, return an authenticated Gmail client. */
 export async function getGmailClient(userId: string) {
@@ -39,6 +41,27 @@ export async function getGmailClient(userId: string) {
   await refreshTokenIfNeeded(supabase, oauth2Client, userId, new Date(conn.token_expires_at).getTime(), "Gmail");
 
   return gmailClientFactory({ version: "v1", auth: oauth2Client });
+}
+
+/**
+ * True when the user's sign-in email or connected Gmail address is a demo
+ * account (lib/demo-accounts.ts, CAR-281, temporary). Fails closed to false:
+ * an error here means a REAL send, the pre-existing behavior, never a
+ * silently dropped send for a normal user.
+ */
+async function isDemoAccountUser(userId: string): Promise<boolean> {
+  try {
+    const supabase = createSupabaseServiceClient();
+    // error-tolerated: a failed lookup means "not a demo account", so the
+    // send goes out for real, exactly as it did before this check existed.
+    const [{ data: authUser }, { data: conn }] = await Promise.all([
+      supabase.auth.admin.getUserById(userId),
+      supabase.from("gmail_connections").select("gmail_address").eq("user_id", userId).maybeSingle(),
+    ]);
+    return isDemoAccountEmail(authUser?.user?.email) || isDemoAccountEmail(conn?.gmail_address);
+  } catch {
+    return false;
+  }
 }
 
 /** Get the gmail connection row for a user (or null). */
@@ -128,11 +151,26 @@ export function buildMimeMessage(fromAddress: string, opts: ComposeEmailOptions)
   return Buffer.from(mimeLines.join("\r\n")).toString("base64url");
 }
 
-/** Compose a raw MIME message and send it via Gmail API. */
+/**
+ * Compose a raw MIME message and send it via Gmail API.
+ *
+ * Demo accounts (lib/demo-accounts.ts, CAR-281, temporary) get a synthetic
+ * message and thread id and NOTHING is sent; `simulated` tells the caller to
+ * skip follow-on Gmail calls that would look those ids up.
+ */
 export async function sendEmail(
   userId: string,
   opts: ComposeEmailOptions
-): Promise<{ messageId: string; threadId: string }> {
+): Promise<{ messageId: string; threadId: string; simulated?: boolean }> {
+  if (await isDemoAccountUser(userId)) {
+    const id = () => crypto.randomBytes(8).toString("hex");
+    return {
+      messageId: `${DEMO_GMAIL_ID_PREFIX}${id()}`,
+      threadId: opts.threadId || `${DEMO_GMAIL_ID_PREFIX}t-${id()}`,
+      simulated: true,
+    };
+  }
+
   const gmail = await getGmailClient(userId);
   const conn = await getConnection(userId);
   if (!conn) throw new Error("Gmail not connected");

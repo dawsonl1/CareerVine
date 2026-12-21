@@ -186,7 +186,7 @@ export async function sendTrackedEmail(
   // error-tolerated: the mail is already gone. A failed read-state reconcile must
   // not turn a delivered send into an error the caller reports as a failure — the
   // sync path re-derives the same invariant on the next pass.
-  if (result.threadId) {
+  if (result.threadId && !result.simulated) {
     try {
       await reconcileThreadReadState(service, userId, [result.threadId], { syncGmail: true });
     } catch (err) {
